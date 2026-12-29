@@ -5,7 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Official Data · NesTim / Zode / RoZen</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
+  <!-- 显式渲染 Turnstile，加载完成后调用 app.js 暴露的初始化函数 -->
+  <script
+    src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+    defer
+    onload="window.onTurnstileReady && window.onTurnstileReady()">
+  </script>
 </head>
 <body>
   <header class="topbar">
@@ -20,15 +25,17 @@
   </header>
 
   <main>
+    <!-- 人机验证区 -->
     <section class="panel gate-panel" id="gatePanel">
       <div class="panel-head">
         <h2>安全验证</h2>
         <span class="hint">验证通过后动态加载官方数据</span>
       </div>
       <div id="turnstile-container" class="turnstile-wrap"></div>
-      <div id="gateStatus" class="gate-status">等待验证...</div>
+      <div id="gateStatus" class="gate-status">等待安全验证...</div>
     </section>
 
+    <!-- 验证通过后解锁的数据区 -->
     <div id="dashboardContent" class="dashboard-locked">
       <section id="overview" class="grid-cards"></section>
 
