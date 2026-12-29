@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Official Data · NesTim / Zode / RoZen</title>
   <link rel="stylesheet" href="style.css" />
-  <!-- 显式渲染 Turnstile，加载完成后调用 app.js 暴露的初始化函数 -->
   <script
     src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
     defer
@@ -13,30 +12,56 @@
   </script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark">NT·Z·RZ</span>
-      <div>
-        <h1>自研栈官方数据面板</h1>
-        <p class="sub">NesTim OS · Zode Language · RoZen Agent</p>
+  <!-- 暗色门卫拦截层 -->
+  <div id="securityGate" class="gate-overlay" aria-live="polite">
+    <div class="gate-shell">
+      <div class="gate-top">
+        <div class="gate-badge" aria-hidden="true">
+          <span class="hex-ring"></span>
+          <span class="hex-core"></span>
+        </div>
+        <div class="gate-domain">
+          <span class="gate-kicker">SECURITY GATE</span>
+          <h1 id="gateDomain">xnyxyzaf.github.io</h1>
+          <p id="gatePath" class="gate-path">/ZenCla/</p>
+        </div>
+      </div>
+
+      <div class="gate-divider"></div>
+
+      <div class="gate-body">
+        <p id="gateLead" class="gate-lead">正在进行访问环境校验，请完成下方人机验证。</p>
+        <div id="turnstile-container" class="turnstile-wrap"></div>
+        <div class="gate-status-row">
+          <span id="gateDot" class="status-dot"></span>
+          <span id="gateStatus" class="gate-status">等待验证...</span>
+        </div>
+        <div id="gateProgress" class="gate-progress" hidden>
+          <div class="gate-progress-bar"></div>
+        </div>
+      </div>
+
+      <div class="gate-foot">
+        <span>ZenCla Edge Guard · 前端门卫模拟</span>
+        <span id="gateTime">--:--:--</span>
       </div>
     </div>
-    <div class="sync">数据更新时间：<span id="lastSync">--</span></div>
-  </header>
+  </div>
 
-  <main>
-    <!-- 人机验证区 -->
-    <section class="panel gate-panel" id="gatePanel">
-      <div class="panel-head">
-        <h2>安全验证</h2>
-        <span class="hint">验证通过后动态加载官方数据</span>
+  <!-- 白色主面板：门卫放行后才显示并渲染 -->
+  <div id="appRoot" class="app-root app-hidden">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">NT·Z·RZ</span>
+        <div>
+          <h1>自研栈官方数据面板</h1>
+          <p class="sub">NesTim OS · Zode Language · RoZen Agent</p>
+        </div>
       </div>
-      <div id="turnstile-container" class="turnstile-wrap"></div>
-      <div id="gateStatus" class="gate-status">等待安全验证...</div>
-    </section>
+      <div class="sync">数据更新时间：<span id="lastSync">--</span></div>
+    </header>
 
-    <!-- 验证通过后解锁的数据区 -->
-    <div id="dashboardContent" class="dashboard-locked">
+    <main>
       <section id="overview" class="grid-cards"></section>
 
       <section class="panel">
@@ -63,12 +88,12 @@
         </div>
         <div id="feedbackList" class="feedback-list"></div>
       </section>
-    </div>
-  </main>
+    </main>
 
-  <footer class="footer">
-    <p>仅展示公开统计数据与反馈摘要。各产品许可与授权以对应仓库 LICENSE 为准。</p>
-  </footer>
+    <footer class="footer">
+      <p>仅展示公开统计数据与反馈摘要。各产品许可与授权以对应仓库 LICENSE 为准。</p>
+    </footer>
+  </div>
 
   <script src="data.js"></script>
   <script src="app.js"></script>
