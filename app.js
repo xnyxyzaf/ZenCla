@@ -1,87 +1,179 @@
 (function () {
+  "use strict";
+
   const data = window.OFFICIAL_DATA;
-  if (!data) return;
+  if (!data) {
+    console.error("未找到 window.OFFICIAL_DATA，请检查 data.js 是否先于 app.js 加载。");
+    return;
+  }
 
-  const SITEKEY = "1x00000000000000000000AA"; // 先测试，上线换正式 Sitekey
+  // =========================================================
+  // 1. 配置区
+  // =========================================================
+  // 本地/首次调试可用官方永远通过的测试 Sitekey：
+  // 1x00000000000000000000AA
+  // 正式上线后替换成 Cloudflare Turnstile 控制台里的真实 Sitekey。
+  const TURNSTILE_SITEKEY = "0x4AAAAAAHHppvmggGx3W8Ye";
+
+  // =========================================================
+  // 2. DOM 与状态
+  // =========================================================
   const gatePanel = document.getElementById("gatePanel");
-  const dashboardContent = document.getElementById("dashboardContent");
   const gateStatus = document.getElementById("gateStatus");
-  let activeFilter = "全部";
+  const turnstileContainer = document.getElementById("turnstile-container");
+  const dashboardContent = document.getElementById("dashboardContent");
 
+  let activeFilter = "全部";
+  let turnstileWidgetId = null;
+  let isUnlocked = false;
+
+  // =========================================================
+  // 3. 基础工具
+  // =========================================================
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // =========================================================
+  // 4. 动态渲染
+  // =========================================================
   function renderOverview() {
-    document.getElementById("lastSync").textContent = data.lastSync || "--";
-    document.getElementById("overview").innerHTML = (data.overview || []).map(item => `
-      <div class="stat-card">
-        <div class="label">${item.label}</div>
-        <div class="value">${item.value}</div>
-        <div class="note">${item.note || ""}</div>
-      </div>
-    `).join("");
+    const lastSyncEl = document.getElementById("lastSync");
+    const overviewEl = document.getElementById("overview");
+
+    if (lastSyncEl) {
+      lastSyncEl.textContent = data.lastSync || "--";
+    }
+
+    if (!overviewEl) return;
+
+    overviewEl.innerHTML = (data.overview || [])
+      .map(
+        (item) => `
+          <div class="stat-card">
+            <div class="label">${escapeHtml(item.label)}</div>
+            <div class="value">${escapeHtml(item.value)}</div>
+            <div class="note">${escapeHtml(item.note || "")}</div>
+          </div>
+        `
+      )
+      .join("");
   }
 
   function renderProducts() {
-    document.getElementById("productList").innerHTML = (data.products || []).map(p => `
-      <article class="product-card">
-        <h3>${p.name} <span class="badge">${p.version}</span></h3>
-        <p class="meta">最后更新：${p.updated}</p>
-        <p class="meta">状态：${p.status}</p>
-        <ul class="spec-list">
-          ${(p.specs || []).map(s => `<li>${s}</li>`).join("")}
-        </ul>
-      </article>
-    `).join("");
+    const productEl = document.getElementById("productList");
+    if (!productEl) return;
+
+    productEl.innerHTML = (data.products || [])
+      .map(
+        (p) => `
+          <article class="product-card">
+            <h3>
+              ${escapeHtml(p.name)}
+              <span class="badge">${escapeHtml(p.version)}</span>
+            </h3>
+            <p class="meta">最后更新：${escapeHtml(p.updated)}</p>
+            <p class="meta">状态：${escapeHtml(p.status)}</p>
+            <ul class="spec-list">
+              ${(p.specs || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}
+            </ul>
+          </article>
+        `
+      )
+      .join("");
   }
 
   function renderChart() {
+    const chartEl = document.getElementById("annualChart");
+    const highlightsEl = document.getElementById("annualHighlights");
+    if (!chartEl || !highlightsEl) return;
+
     const months = (data.annualReport && data.annualReport.months) || [];
-    const maxUsers = Math.max(1, ...months.map(m => m.users));
+    const maxUsers = Math.max(1, ...months.map((m) => Number(m.users) || 0));
 
-    document.getElementById("annualChart").innerHTML = months.map(m => {
-      const heightPct = Math.max(4, Math.round((m.users / maxUsers) * 100));
-      return `
-        <div class="bar-wrap" title="${m.month}: ${m.users}">
-          <span class="bar-val">${m.users}</span>
-          <div class="bar" style="height:${heightPct}%"></div>
-          <span class="bar-label">${m.month}</span>
-        </div>
-      `;
-    }).join("");
+    chartEl.innerHTML = months
+      .map((m) => {
+        const users = Number(m.users) || 0;
+        const heightPct = Math.max(4, Math.round((users / maxUsers) * 100));
+        return `
+          <div class="bar-wrap" title="${escapeHtml(m.month)}: ${users}">
+            <span class="bar-val">${users}</span>
+            <div class="bar" style="height:${heightPct}%"></div>
+            <span class="bar-label">${escapeHtml(m.month)}</span>
+          </div>
+        `;
+      })
+      .join("");
 
-    document.getElementById("annualHighlights").innerHTML =
-      ((data.annualReport && data.annualReport.highlights) || [])
-        .map(h => `<li>${h}</li>`).join("");
+    highlightsEl.innerHTML = ((data.annualReport && data.annualReport.highlights) || [])
+      .map((h) => `<li>${escapeHtml(h)}</li>`)
+      .join("");
   }
 
   function renderFeedbacks() {
-    const all = data.feedbacks || [];
-    const list = activeFilter === "全部"
-      ? all
-      : all.filter(f => f.product === activeFilter);
+    const listEl = document.getElementById("feedbackList");
+    if (!listEl) return;
 
-    document.getElementById("feedbackList").innerHTML = list.map(f => `
-      <div class="feedback-item">
-        <div class="feedback-top">
-          <span>${f.date} · ${f.product}</span>
-          <span>评分：${"★".repeat(f.rating)}${"☆".repeat(5 - f.rating)}</span>
-        </div>
-        <div class="feedback-content">${f.content}</div>
-        <div class="feedback-tags">
-          ${(f.tags || []).map(t => `<span class="tag">${t}</span>`).join("")}
-        </div>
-      </div>
-    `).join("");
+    const all = data.feedbacks || [];
+    const list =
+      activeFilter === "全部"
+        ? all
+        : all.filter((f) => f.product === activeFilter);
+
+    listEl.innerHTML = list
+      .map((f) => {
+        const rating = Math.max(0, Math.min(5, Number(f.rating) || 0));
+        const stars = "★".repeat(rating) + "☆".repeat(5 - rating);
+
+        return `
+          <div class="feedback-item">
+            <div class="feedback-top">
+              <span>${escapeHtml(f.date)} · ${escapeHtml(f.product)}</span>
+              <span>评分：${stars}</span>
+            </div>
+            <div class="feedback-content">${escapeHtml(f.content)}</div>
+            <div class="feedback-tags">
+              ${(f.tags || [])
+                .map((t) => `<span class="tag">${escapeHtml(t)}</span>`)
+                .join("")}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
   }
 
   function renderFilters() {
-    const products = ["全部", ...new Set((data.feedbacks || []).map(f => f.product))];
     const filtersEl = document.getElementById("feedbackFilters");
-    filtersEl.innerHTML = products.map(p => `
-      <button class="filter-btn ${p === activeFilter ? "active" : ""}" data-filter="${p}">${p}</button>
-    `).join("");
+    if (!filtersEl) return;
 
-    filtersEl.querySelectorAll("button").forEach(btn => {
+    const products = [
+      "全部",
+      ...new Set((data.feedbacks || []).map((f) => f.product))
+    ];
+
+    filtersEl.innerHTML = products
+      .map(
+        (p) => `
+          <button
+            type="button"
+            class="filter-btn ${p === activeFilter ? "active" : ""}"
+            data-filter="${escapeHtml(p)}"
+          >
+            ${escapeHtml(p)}
+          </button>
+        `
+      )
+      .join("");
+
+    filtersEl.querySelectorAll("button").forEach((btn) => {
       btn.addEventListener("click", () => {
-        activeFilter = btn.dataset.filter;
+        activeFilter = btn.dataset.filter || "全部";
         renderFilters();
         renderFeedbacks();
       });
@@ -96,40 +188,142 @@
     renderFeedbacks();
   }
 
+  // =========================================================
+  // 5. 验证状态控制
+  // =========================================================
+  function lockDashboard(message) {
+    isUnlocked = false;
+    if (gatePanel) gatePanel.style.display = "";
+    if (dashboardContent) dashboardContent.classList.add("dashboard-locked");
+    if (gateStatus) gateStatus.textContent = message || "等待安全验证...";
+  }
+
   function unlockDashboard() {
-    gateStatus.textContent = "验证通过，动态数据已加载。";
-    gatePanel.style.display = "none";
-    dashboardContent.classList.remove("dashboard-locked");
+    if (isUnlocked) return;
+    isUnlocked = true;
+
+    if (gateStatus) {
+      gateStatus.textContent = "验证通过，正在加载官方数据...";
+    }
+
+    if (gatePanel) {
+      gatePanel.style.display = "none";
+    }
+
+    if (dashboardContent) {
+      dashboardContent.classList.remove("dashboard-locked");
+    }
+
     renderAll();
   }
 
-  function initTurnstile() {
-    if (!window.turnstile || !document.getElementById("turnstile-container")) return;
+  // =========================================================
+  // 6. Turnstile 显式渲染
+  // =========================================================
+  function onTurnstileSuccess(token) {
+    console.log("Turnstile token:", token);
 
-    window.turnstile.render("#turnstile-container", {
-      sitekey: SITEKEY,
-      theme: "light",
-      callback: (token) => {
-        console.log("Turnstile token:", token);
-        unlockDashboard();
-      },
-      "error-callback": () => {
-        gateStatus.textContent = "验证失败，请刷新重试。";
-      },
-      "expired-callback": () => {
-        gateStatus.textContent = "验证已过期，请重新验证。";
-        gatePanel.style.display = "";
-        dashboardContent.classList.add("dashboard-locked");
-      }
-    });
+    // 说明：
+    // 纯静态 GitHub Pages 只能在前端判断回调成功并解锁展示。
+    // 如果要真正保护敏感数据，需要把 token 发给后端/Cloudflare Worker，
+    // 用 Secret Key 调 Siteverify 校验，再由后端返回数据。
+    unlockDashboard();
   }
 
-  window.addEventListener("load", () => {
-    // 如果 Turnstile 已加载则立刻渲染，否则等脚本 defer 加载完
+  function onTurnstileError(errorCode) {
+    console.error("Turnstile error:", errorCode);
+    if (gateStatus) {
+      gateStatus.textContent = "安全验证失败，请刷新页面重试。";
+    }
+  }
+
+  function onTurnstileExpired() {
+    if (gateStatus) {
+      gateStatus.textContent = "验证已过期，请重新完成验证。";
+    }
+    lockDashboard("验证已过期，请重新验证...");
+
+    if (window.turnstile && turnstileWidgetId !== null) {
+      try {
+        window.turnstile.reset(turnstileWidgetId);
+      } catch (err) {
+        console.warn("Turnstile reset failed:", err);
+      }
+    }
+  }
+
+  function initTurnstile() {
+    if (!window.turnstile || !turnstileContainer) {
+      return false;
+    }
+
+    // 防止重复渲染
+    if (turnstileWidgetId !== null) {
+      return true;
+    }
+
+    try {
+      turnstileWidgetId = window.turnstile.render(turnstileContainer, {
+        sitekey: TURNSTILE_SITEKEY,
+        theme: "light",
+        callback: onTurnstileSuccess,
+        "error-callback": onTurnstileError,
+        "expired-callback": onTurnstileExpired
+      });
+
+      if (gateStatus) {
+        gateStatus.textContent = "请完成上方安全验证。";
+      }
+      return true;
+    } catch (err) {
+      console.error("Turnstile render failed:", err);
+      if (gateStatus) {
+        gateStatus.textContent = "验证组件渲染失败，请检查 Sitekey 与网络。";
+      }
+      return false;
+    }
+  }
+
+  // 暴露给 index.html 中 Turnstile 脚本的 onload 回调
+  window.onTurnstileReady = function () {
+    initTurnstile();
+  };
+
+  // =========================================================
+  // 7. 启动
+  // =========================================================
+  function boot() {
+    lockDashboard("等待安全验证...");
+
     if (window.turnstile) {
       initTurnstile();
-    } else {
-      setTimeout(initTurnstile, 1200);
+      return;
     }
-  });
+
+    // 兜底：如果 defer/onload 因缓存或网络时序没触发，轮询等待
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts += 1;
+
+      if (window.turnstile) {
+        clearInterval(timer);
+        initTurnstile();
+        return;
+      }
+
+      if (attempts >= 30) {
+        clearInterval(timer);
+        if (gateStatus) {
+          gateStatus.textContent =
+            "验证组件加载超时，请检查网络（challenges.cloudflare.com）后刷新。";
+        }
+      }
+    }, 300);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
 })();
