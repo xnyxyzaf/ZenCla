@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Official Data · NesTim / Zode / RoZen</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">NT·Z·RZ</span>
+      <div>
+        <h1>自研栈官方数据面板</h1>
+        <p class="sub">NesTim OS · Zode Language · RoZen Agent</p>
+      </div>
+    </div>
+    <div class="sync">数据更新时间：<span id="lastSync">--</span></div>
+  </header>
+
+  <main>
+    <section class="panel gate-panel" id="gatePanel">
+      <div class="panel-head">
+        <h2>安全验证</h2>
+        <span class="hint">验证通过后动态加载官方数据</span>
+      </div>
+      <div id="turnstile-container" class="turnstile-wrap"></div>
+      <div id="gateStatus" class="gate-status">等待验证...</div>
+    </section>
+
+    <div id="dashboardContent" class="dashboard-locked">
+      <section id="overview" class="grid-cards"></section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>产品规格与版本</h2>
+          <span class="hint">最后更新 / 版本号 / 运行规格</span>
+        </div>
+        <div id="productList" class="product-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>近一年年度报告</h2>
+          <span class="hint">月度新增用户 / 发布与训练进度</span>
+        </div>
+        <div id="annualChart" class="chart"></div>
+        <ul id="annualHighlights" class="highlights"></ul>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>近一年用户反馈</h2>
+          <div class="filters" id="feedbackFilters"></div>
+        </div>
+        <div id="feedbackList" class="feedback-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>仅展示公开统计数据与反馈摘要。各产品许可与授权以对应仓库 LICENSE 为准。</p>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
