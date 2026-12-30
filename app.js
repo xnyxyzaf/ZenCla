@@ -7,8 +7,7 @@
     return;
   }
 
-  // 正式上线换成 Cloudflare Turnstile 后台给 xnyxyzaf.github.io 的 Sitekey
-  const TURNSTILE_SITEKEY = "1x00000000000000000000AA";
+  const TURNSTILE_SITEKEY = "0x4AAAAAAHHppvmggGx3W8Ye";
 
   const turnstileContainer = document.getElementById("turnstile-container");
   const gateStatus = document.getElementById("gateStatus");
