@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Official Data · NesTim / Zode / RoZen</title>
+  <title>ZenCla · Official Data</title>
   <link rel="stylesheet" href="style.css" />
   <script
     src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
@@ -12,88 +12,166 @@
   </script>
 </head>
 <body>
-  <!-- 暗色门卫拦截层 -->
-  <div id="securityGate" class="gate-overlay" aria-live="polite">
-    <div class="gate-shell">
-      <div class="gate-top">
-        <div class="gate-badge" aria-hidden="true">
-          <span class="hex-ring"></span>
-          <span class="hex-core"></span>
-        </div>
-        <div class="gate-domain">
-          <span class="gate-kicker">SECURITY GATE</span>
-          <h1 id="gateDomain">xnyxyzaf.github.io</h1>
-          <p id="gatePath" class="gate-path">/ZenCla/</p>
-        </div>
-      </div>
-
-      <div class="gate-divider"></div>
-
-      <div class="gate-body">
-        <p id="gateLead" class="gate-lead">正在进行访问环境校验，请完成下方人机验证。</p>
-        <div id="turnstile-container" class="turnstile-wrap"></div>
-        <div class="gate-status-row">
-          <span id="gateDot" class="status-dot"></span>
-          <span id="gateStatus" class="gate-status">等待验证...</span>
-        </div>
-        <div id="gateProgress" class="gate-progress" hidden>
-          <div class="gate-progress-bar"></div>
-        </div>
-      </div>
-
-      <div class="gate-foot">
-        <span>ZenCla Edge Guard · 前端门卫模拟</span>
-        <span id="gateTime">--:--:--</span>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="#">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 40 28" width="34" height="24">
+            <path d="M10 22h19a7 7 0 0 0 1-13.9A10 10 0 0 0 11.2 9 6.5 6.5 0 0 0 10 22z" fill="#f38020"/>
+            <path d="M25 22h6a5 5 0 0 0 .6-9.9A7 7 0 0 0 18.5 12 5.5 5.5 0 0 0 25 22z" fill="#faae40"/>
+          </svg>
+        </span>
+        <span class="brand-text">ZenCla <small>Official Data</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="#security">安全验证</a>
+        <a href="#products">产品规格</a>
+        <a href="#annual">年度报告</a>
+        <a href="#feedback">用户反馈</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-outline" href="https://github.com/xnyxyzaf" target="_blank" rel="noreferrer">GitHub</a>
+        <button class="menu-btn" aria-label="菜单">☰</button>
       </div>
     </div>
-  </div>
+  </header>
 
-  <!-- 白色主面板：门卫放行后才显示并渲染 -->
-  <div id="appRoot" class="app-root app-hidden">
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark">NT·Z·RZ</span>
-        <div>
-          <h1>自研栈官方数据面板</h1>
-          <p class="sub">NesTim OS · Zode Language · RoZen Agent</p>
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-left">
+        <div class="eyebrow">SELF-BUILT STACK · 2026</div>
+        <h1>
+          <span class="accent">从内核到智能体</span><br />
+          连接、构建、保护自研栈
+        </h1>
+        <p class="hero-desc">
+          NesTim OS · Zode Language · RoZen Agent 官方数据面板。
+          查看累计用户、年度报告、产品版本与真实反馈。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#security">开始验证查看</a>
+          <a class="btn btn-outline" href="#products">查看产品规格</a>
+        </div>
+        <div class="sync-line">
+          数据更新时间：<strong id="lastSync">--</strong>
         </div>
       </div>
-      <div class="sync">数据更新时间：<span id="lastSync">--</span></div>
-    </header>
 
-    <main>
-      <section id="overview" class="grid-cards"></section>
+      <div class="hero-right" aria-hidden="true">
+        <div class="orb">
+          <svg viewBox="0 0 460 460" class="orb-svg">
+            <defs>
+              <radialGradient id="orbGlow" cx="50%" cy="45%" r="55%">
+                <stop offset="0%" stop-color="#ffd08a" stop-opacity="0.95"/>
+                <stop offset="55%" stop-color="#f38020" stop-opacity="0.85"/>
+                <stop offset="100%" stop-color="#ff9a2e" stop-opacity="0.15"/>
+              </radialGradient>
+              <linearGradient id="wire" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fff3d6" stop-opacity="0.95"/>
+                <stop offset="100%" stop-color="#ffb347" stop-opacity="0.35"/>
+              </linearGradient>
+            </defs>
+            <circle cx="230" cy="230" r="190" fill="url(#orbGlow)"/>
+            <g fill="none" stroke="url(#wire)" stroke-width="1.2" opacity="0.9">
+              <ellipse cx="230" cy="230" rx="190" ry="72"/>
+              <ellipse cx="230" cy="230" rx="190" ry="128"/>
+              <ellipse cx="230" cy="230" rx="72" ry="190"/>
+              <ellipse cx="230" cy="230" rx="128" ry="190"/>
+              <circle cx="230" cy="230" r="190"/>
+              <path d="M70 150 C150 210 310 210 390 150"/>
+              <path d="M80 310 C160 250 300 250 380 310"/>
+              <path d="M130 90 C210 160 250 300 230 420"/>
+              <path d="M330 90 C250 160 210 300 230 420"/>
+            </g>
+            <g fill="#fff7e6">
+              <circle cx="140" cy="170" r="2.4"/>
+              <circle cx="305" cy="142" r="2.2"/>
+              <circle cx="270" cy="305" r="2.6"/>
+              <circle cx="168" cy="292" r="2.1"/>
+              <circle cx="230" cy="230" r="2.8"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
 
-      <section class="panel">
+    <!-- 三栏概览卡片 -->
+    <section class="feature-cards" id="overviewCards"></section>
+
+    <!-- 安全验证 -->
+    <section class="panel security-panel" id="security">
+      <div class="panel-head">
+        <div>
+          <span class="section-tag">SECURITY</span>
+          <h2>人机验证</h2>
+        </div>
+        <span class="hint">验证通过后加载完整官方数据</span>
+      </div>
+
+      <div class="security-body">
+        <div id="turnstile-container" class="turnstile-wrap"></div>
+        <div class="status-line">
+          <span id="gateDot" class="dot"></span>
+          <span id="gateStatus">等待安全验证...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 数据区 -->
+    <div id="dashboardContent" class="dashboard-locked">
+      <section class="panel" id="overview">
         <div class="panel-head">
-          <h2>产品规格与版本</h2>
-          <span class="hint">最后更新 / 版本号 / 运行规格</span>
+          <div>
+            <span class="section-tag">OVERVIEW</span>
+            <h2>累计数据</h2>
+          </div>
+        </div>
+        <div id="overviewGrid" class="stat-grid"></div>
+      </section>
+
+      <section class="panel" id="products">
+        <div class="panel-head">
+          <div>
+            <span class="section-tag">PRODUCTS</span>
+            <h2>产品规格与版本</h2>
+          </div>
+          <span class="hint">最后更新 / 版本号 / 规格</span>
         </div>
         <div id="productList" class="product-grid"></div>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="annual">
         <div class="panel-head">
-          <h2>近一年年度报告</h2>
+          <div>
+            <span class="section-tag">ANNUAL REPORT</span>
+            <h2>近一年年度报告</h2>
+          </div>
           <span class="hint">月度新增用户 / 发布与训练进度</span>
         </div>
         <div id="annualChart" class="chart"></div>
         <ul id="annualHighlights" class="highlights"></ul>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="feedback">
         <div class="panel-head">
-          <h2>近一年用户反馈</h2>
+          <div>
+            <span class="section-tag">FEEDBACK</span>
+            <h2>近一年用户反馈</h2>
+          </div>
           <div class="filters" id="feedbackFilters"></div>
         </div>
         <div id="feedbackList" class="feedback-list"></div>
       </section>
-    </main>
+    </div>
+  </main>
 
-    <footer class="footer">
-      <p>仅展示公开统计数据与反馈摘要。各产品许可与授权以对应仓库 LICENSE 为准。</p>
-    </footer>
-  </div>
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>ZenCla · NesTim / Zode / RoZen</span>
+      <span>仅展示公开统计数据，许可与授权以各仓库 LICENSE 为准。</span>
+    </div>
+  </footer>
 
   <script src="data.js"></script>
   <script src="app.js"></script>
