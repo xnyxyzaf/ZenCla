@@ -7,37 +7,18 @@
     return;
   }
 
-  // 正式上线换成你的真实 Sitekey；本地调试可用 1x00000000000000000000AA
-  const TURNSTILE_SITEKEY = "0x4AAAAAAHHppvmggGx3W8Ye";
+  // 正式上线换成 Cloudflare Turnstile 后台给 xnyxyzaf.github.io 的 Sitekey
+  const TURNSTILE_SITEKEY = "1x00000000000000000000AA";
 
-  const gateOverlay = document.getElementById("securityGate");
-  const gateDomain = document.getElementById("gateDomain");
-  const gatePath = document.getElementById("gatePath");
-  const gateLead = document.getElementById("gateLead");
+  const turnstileContainer = document.getElementById("turnstile-container");
   const gateStatus = document.getElementById("gateStatus");
   const gateDot = document.getElementById("gateDot");
-  const gateProgress = document.getElementById("gateProgress");
-  const gateTime = document.getElementById("gateTime");
-  const turnstileContainer = document.getElementById("turnstile-container");
-  const appRoot = document.getElementById("appRoot");
+  const dashboardContent = document.getElementById("dashboardContent");
+  const lastSyncEl = document.getElementById("lastSync");
 
   let activeFilter = "全部";
   let turnstileWidgetId = null;
   let isUnlocked = false;
-
-  // 显示当前域名与路径
-  if (gateDomain) gateDomain.textContent = location.hostname || "localhost";
-  if (gatePath) gatePath.textContent = location.pathname || "/";
-
-  // 顶部小时间
-  function updateClock() {
-    if (!gateTime) return;
-    const d = new Date();
-    const pad = (n) => String(n).padStart(2, "0");
-    gateTime.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  }
-  updateClock();
-  setInterval(updateClock, 1000);
 
   function escapeHtml(value) {
     return String(value ?? "")
@@ -48,14 +29,62 @@
       .replace(/'/g, "&#39;");
   }
 
-  // ================= 渲染逻辑 =================
-  function renderOverview() {
-    const lastSyncEl = document.getElementById("lastSync");
-    const overviewEl = document.getElementById("overview");
-    if (lastSyncEl) lastSyncEl.textContent = data.lastSync || "--";
-    if (!overviewEl) return;
+  function setStatus(text, state) {
+    if (gateStatus) gateStatus.textContent = text;
+    if (!gateDot) return;
+    gateDot.className = "dot" + (state ? " " + state : "");
+  }
 
-    overviewEl.innerHTML = (data.overview || []).map((item) => `
+  // ===== 顶部三栏卡片 =====
+  function renderFeatureCards() {
+    const wrap = document.getElementById("overviewCards");
+    if (!wrap) return;
+
+    const products = data.products || [];
+    const latest = products[0] || { version: "v0.0", updated: "--" };
+    const feedbacks = data.feedbacks || [];
+    const avgRating = feedbacks.length
+      ? (feedbacks.reduce((s, f) => s + (Number(f.rating) || 0), 0) / feedbacks.length).toFixed(1)
+      : "--";
+    const totalUsers = (data.overview && data.overview[0] && data.overview[0].value) || "--";
+
+    wrap.innerHTML = `
+      <article class="f-card">
+        <div class="f-cover c1"><span class="big">2026</span></div>
+        <div class="f-body">
+          <h3>近一年年度报告</h3>
+          <p>累计用户基数：${escapeHtml(totalUsers)}。记录发布节奏与训练进度。</p>
+          <a class="f-link" href="#annual">查看年度报告 →</a>
+        </div>
+      </article>
+
+      <article class="f-card">
+        <div class="f-cover c2"><span class="big">${escapeHtml(latest.version)}</span></div>
+        <div class="f-body">
+          <h3>产品规格与版本</h3>
+          <p>NesTim · Zode · RoZen 当前版本与最后更新时间。</p>
+          <a class="f-link" href="#products">查看产品规格 →</a>
+        </div>
+      </article>
+
+      <article class="f-card">
+        <div class="f-cover c3"><span class="big">${escapeHtml(avgRating)}★</span></div>
+        <div class="f-body">
+          <h3>近一年用户反馈</h3>
+          <p>共 ${feedbacks.length} 条公开反馈，平均评分 ${escapeHtml(avgRating)}。</p>
+          <a class="f-link" href="#feedback">查看用户反馈 →</a>
+        </div>
+      </article>
+    `;
+  }
+
+  // ===== 数据区渲染 =====
+  function renderOverview() {
+    if (lastSyncEl) lastSyncEl.textContent = data.lastSync || "--";
+    const grid = document.getElementById("overviewGrid");
+    if (!grid) return;
+
+    grid.innerHTML = (data.overview || []).map((item) => `
       <div class="stat-card">
         <div class="label">${escapeHtml(item.label)}</div>
         <div class="value">${escapeHtml(item.value)}</div>
@@ -65,15 +94,12 @@
   }
 
   function renderProducts() {
-    const productEl = document.getElementById("productList");
-    if (!productEl) return;
+    const el = document.getElementById("productList");
+    if (!el) return;
 
-    productEl.innerHTML = (data.products || []).map((p) => `
+    el.innerHTML = (data.products || []).map((p) => `
       <article class="product-card">
-        <h3>
-          ${escapeHtml(p.name)}
-          <span class="badge">${escapeHtml(p.version)}</span>
-        </h3>
+        <h3>${escapeHtml(p.name)} <span class="badge">${escapeHtml(p.version)}</span></h3>
         <p class="meta">最后更新：${escapeHtml(p.updated)}</p>
         <p class="meta">状态：${escapeHtml(p.status)}</p>
         <ul class="spec-list">
@@ -164,61 +190,33 @@
     renderFeedbacks();
   }
 
-  // ================= 门卫状态 =================
-  function setGateStatus(text, state) {
-    if (gateStatus) gateStatus.textContent = text;
-    if (!gateDot) return;
-
-    gateDot.classList.remove("is-ok", "is-wait", "is-error");
-    if (state === "ok") gateDot.classList.add("is-ok");
-    else if (state === "wait") gateDot.classList.add("is-wait");
-    else if (state === "error") gateDot.classList.add("is-error");
-  }
-
-  function showGate(message) {
-    isUnlocked = false;
-    if (!gateOverlay) return;
-    gateOverlay.classList.remove("is-leaving");
-    if (appRoot) appRoot.classList.add("app-hidden");
-    if (gateProgress) gateProgress.hidden = true;
-    setGateStatus(message || "等待验证...", "wait");
-  }
-
-  function passGate() {
+  // ===== Turnstile =====
+  function unlockDashboard() {
     if (isUnlocked) return;
     isUnlocked = true;
 
-    const host = location.hostname || "localhost";
-    setGateStatus(`验证成功。等待 ${host} 响应...`, "ok");
-    if (gateLead) gateLead.textContent = "访问凭证已签发，正在获取官方数据。";
-    if (gateProgress) gateProgress.hidden = false;
-
-    // 模拟“等待源站响应”的短延迟，更像门卫放行
-    setTimeout(() => {
-      renderAll();
-      if (gateOverlay) gateOverlay.classList.add("is-leaving");
-      if (appRoot) appRoot.classList.remove("app-hidden");
-    }, 780);
+    setStatus("验证成功，正在加载官方数据...", "ok");
+    dashboardContent.classList.remove("dashboard-locked");
+    renderAll();
   }
 
-  // ================= Turnstile =================
   function onTurnstileSuccess(token) {
     console.log("Turnstile token:", token);
-    passGate();
+    unlockDashboard();
   }
 
-  function onTurnstileError(errorCode) {
-    console.error("Turnstile error:", errorCode);
-    setGateStatus("环境校验失败，请刷新重试。", "error");
+  function onTurnstileError(code) {
+    console.error("Turnstile error:", code);
+    setStatus("验证失败，请刷新重试。", "error");
   }
 
   function onTurnstileExpired() {
-    setGateStatus("验证已过期，请重新验证。", "wait");
+    setStatus("验证已过期，请重新验证。", "wait");
     if (window.turnstile && turnstileWidgetId !== null) {
       try {
         window.turnstile.reset(turnstileWidgetId);
-      } catch (err) {
-        console.warn("Turnstile reset failed:", err);
+      } catch (e) {
+        console.warn(e);
       }
     }
   }
@@ -230,18 +228,17 @@
     try {
       turnstileWidgetId = window.turnstile.render(turnstileContainer, {
         sitekey: TURNSTILE_SITEKEY,
-        theme: "dark",          // 暗色门卫里更协调
+        theme: "light",
         language: "zh-cn",
         callback: onTurnstileSuccess,
         "error-callback": onTurnstileError,
         "expired-callback": onTurnstileExpired
       });
-
-      setGateStatus("等待完成人机验证...", "wait");
+      setStatus("等待完成人机验证...", "wait");
       return true;
     } catch (err) {
-      console.error("Turnstile render failed:", err);
-      setGateStatus("验证组件渲染失败，请检查 Sitekey 或网络。", "error");
+      console.error(err);
+      setStatus("验证组件渲染失败，请检查 Sitekey 或网络。", "error");
       return false;
     }
   }
@@ -250,9 +247,14 @@
     initTurnstile();
   };
 
-  // ================= 启动 =================
   function boot() {
-    showGate("等待完成人机验证...");
+    renderFeatureCards();
+    renderOverview();
+    renderProducts();
+    renderChart();
+    renderFilters();
+    renderFeedbacks();
+    setStatus("等待完成人机验证...", "wait");
 
     if (window.turnstile) {
       initTurnstile();
@@ -267,7 +269,7 @@
         initTurnstile();
       } else if (attempts >= 30) {
         clearInterval(timer);
-        setGateStatus("验证组件加载超时，请检查网络后刷新。", "error");
+        setStatus("验证组件加载超时，请检查网络后刷新。", "error");
       }
     }, 300);
   }
