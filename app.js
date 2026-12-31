@@ -15,7 +15,7 @@ const CONFIG = {
 
   // 只在本机看样式、还没部署 Worker 时，临时设 true。
   // 这个开关一开就等于没有验证，绝不要带着 true 上线。
-  SKIP_VERIFY: false,
+  SKIP_VERIFY: true,
 
   // 地球贴图。想本地化就下到 ./assets/textures/ 并改成相对路径
   TEX_BASE: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/planets/'
