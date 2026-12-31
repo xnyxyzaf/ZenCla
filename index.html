@@ -1,179 +1,78 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZenCla · Official Data</title>
-  <link rel="stylesheet" href="style.css" />
-  <script
-    src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-    defer
-    onload="window.onTurnstileReady && window.onTurnstileReady()">
-  </script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZenCla — 为用户而生，为自研而生，为兼容而生</title>
+<meta name="description" content="ZenCla——一个为了用户，自研和兼容而生的组织。">
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin>
+<link rel="stylesheet" href="./style.css">
+
+<!-- Turnstile：显式渲染 -->
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
 </head>
 <body>
-  <header class="nav">
-    <div class="nav-inner">
-      <a class="brand" href="#">
-        <span class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 40 28" width="34" height="24">
-            <path d="M10 22h19a7 7 0 0 0 1-13.9A10 10 0 0 0 11.2 9 6.5 6.5 0 0 0 10 22z" fill="#f38020"/>
-            <path d="M25 22h6a5 5 0 0 0 .6-9.9A7 7 0 0 0 18.5 12 5.5 5.5 0 0 0 25 22z" fill="#faae40"/>
-          </svg>
-        </span>
-        <span class="brand-text">ZenCla <small>Official Data</small></span>
+
+<div class="shell">
+
+  <header class="topbar">
+    <a class="brand reveal" href="./" aria-label="ZenCla 首页">
+      <img src="./assets/logo.png" alt="ZenCla">
+    </a>
+
+    <nav class="social reveal" data-d="1" aria-label="社交链接">
+      <a class="icon-btn" href="https://github.com/xnyxyzaf" target="_blank" rel="noopener noreferrer" aria-label="GitHub 主页" title="GitHub">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
       </a>
-      <nav class="nav-links">
-        <a href="#security">安全验证</a>
-        <a href="#products">产品规格</a>
-        <a href="#annual">年度报告</a>
-        <a href="#feedback">用户反馈</a>
-      </nav>
-      <div class="nav-actions">
-        <a class="btn btn-outline" href="https://github.com/xnyxyzaf" target="_blank" rel="noreferrer">GitHub</a>
-        <button class="menu-btn" aria-label="菜单">☰</button>
-      </div>
-    </div>
+      <a class="icon-btn" href="https://space.bilibili.com/3546933496908320" target="_blank" rel="noopener noreferrer" aria-label="Bilibili 主页" title="Bilibili">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M17.75 4.03a.9.9 0 0 1 1.27 1.27l-1.4 1.4H19a3.25 3.25 0 0 1 3.25 3.25v7.6A3.25 3.25 0 0 1 19 20.8H5a3.25 3.25 0 0 1-3.25-3.25v-7.6A3.25 3.25 0 0 1 5 6.7h1.38l-1.4-1.4A.9.9 0 0 1 6.25 4.03l2.44 2.45h6.62l2.44-2.45ZM5 8.5a1.45 1.45 0 0 0-1.45 1.45v7.6A1.45 1.45 0 0 0 5 19H19a1.45 1.45 0 0 0 1.45-1.45v-7.6A1.45 1.45 0 0 0 19 8.5H5Z"/>
+          <path d="M8.15 11.35a.95.95 0 0 1 .95.95v1.7a.95.95 0 0 1-1.9 0v-1.7a.95.95 0 0 1 .95-.95ZM15.85 11.35a.95.95 0 0 1 .95.95v1.7a.95.95 0 0 1-1.9 0v-1.7a.95.95 0 0 1 .95-.95Z"/>
+        </svg>
+      </a>
+    </nav>
   </header>
 
-  <main>
-    <!-- Hero -->
-    <section class="hero">
-      <div class="hero-left">
-        <div class="eyebrow">SELF-BUILT STACK · 2026</div>
-        <h1>
-          <span class="accent">从内核到智能体</span><br />
-          连接、构建、保护自研栈
-        </h1>
-        <p class="hero-desc">
-          NesTim OS · Zode Language · RoZen Agent 官方数据面板。
-          查看累计用户、年度报告、产品版本与真实反馈。
-        </p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="#security">开始验证查看</a>
-          <a class="btn btn-outline" href="#products">查看产品规格</a>
-        </div>
-        <div class="sync-line">
-          数据更新时间：<strong id="lastSync">--</strong>
-        </div>
+  <main class="hero">
+
+    <section class="copy">
+      <h1 class="reveal" data-d="2">我们为<em>用户</em>而生，为<em>自研</em>而生，为<em>兼容</em>而生</h1>
+      <p class="lede reveal" data-d="3">ZenCla——一个为了用户，自研和兼容而生的组织</p>
+
+      <div class="cta reveal" data-d="4">
+        <a class="btn btn-solid is-locked" id="btn-start" href="#start">开始你的里程</a>
+        <a class="btn btn-muted is-locked" id="btn-find" href="#find">查找你需要的</a>
       </div>
 
-      <div class="hero-right" aria-hidden="true">
-        <div class="orb">
-          <svg viewBox="0 0 460 460" class="orb-svg">
-            <defs>
-              <radialGradient id="orbGlow" cx="50%" cy="45%" r="55%">
-                <stop offset="0%" stop-color="#ffd08a" stop-opacity="0.95"/>
-                <stop offset="55%" stop-color="#f38020" stop-opacity="0.85"/>
-                <stop offset="100%" stop-color="#ff9a2e" stop-opacity="0.15"/>
-              </radialGradient>
-              <linearGradient id="wire" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#fff3d6" stop-opacity="0.95"/>
-                <stop offset="100%" stop-color="#ffb347" stop-opacity="0.35"/>
-              </linearGradient>
-            </defs>
-            <circle cx="230" cy="230" r="190" fill="url(#orbGlow)"/>
-            <g fill="none" stroke="url(#wire)" stroke-width="1.2" opacity="0.9">
-              <ellipse cx="230" cy="230" rx="190" ry="72"/>
-              <ellipse cx="230" cy="230" rx="190" ry="128"/>
-              <ellipse cx="230" cy="230" rx="72" ry="190"/>
-              <ellipse cx="230" cy="230" rx="128" ry="190"/>
-              <circle cx="230" cy="230" r="190"/>
-              <path d="M70 150 C150 210 310 210 390 150"/>
-              <path d="M80 310 C160 250 300 250 380 310"/>
-              <path d="M130 90 C210 160 250 300 230 420"/>
-              <path d="M330 90 C250 160 210 300 230 420"/>
-            </g>
-            <g fill="#fff7e6">
-              <circle cx="140" cy="170" r="2.4"/>
-              <circle cx="305" cy="142" r="2.2"/>
-              <circle cx="270" cy="305" r="2.6"/>
-              <circle cx="168" cy="292" r="2.1"/>
-              <circle cx="230" cy="230" r="2.8"/>
-            </g>
-          </svg>
-        </div>
+      <!-- 人机验证：通过后解锁上面两个按钮 -->
+      <div class="gate reveal" data-d="5" id="gate">
+        <div id="ts-slot" aria-label="人机验证"></div>
+        <p class="gate-hint" id="gate-hint">完成验证后即可进入</p>
       </div>
     </section>
 
-    <!-- 三栏概览卡片 -->
-    <section class="feature-cards" id="overviewCards"></section>
-
-    <!-- 安全验证 -->
-    <section class="panel security-panel" id="security">
-      <div class="panel-head">
-        <div>
-          <span class="section-tag">SECURITY</span>
-          <h2>人机验证</h2>
-        </div>
-        <span class="hint">验证通过后加载完整官方数据</span>
-      </div>
-
-      <div class="security-body">
-        <div id="turnstile-container" class="turnstile-wrap"></div>
-        <div class="status-line">
-          <span id="gateDot" class="dot"></span>
-          <span id="gateStatus">等待安全验证...</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- 数据区 -->
-    <div id="dashboardContent" class="dashboard-locked">
-      <section class="panel" id="overview">
-        <div class="panel-head">
-          <div>
-            <span class="section-tag">OVERVIEW</span>
-            <h2>累计数据</h2>
-          </div>
-        </div>
-        <div id="overviewGrid" class="stat-grid"></div>
-      </section>
-
-      <section class="panel" id="products">
-        <div class="panel-head">
-          <div>
-            <span class="section-tag">PRODUCTS</span>
-            <h2>产品规格与版本</h2>
-          </div>
-          <span class="hint">最后更新 / 版本号 / 规格</span>
-        </div>
-        <div id="productList" class="product-grid"></div>
-      </section>
-
-      <section class="panel" id="annual">
-        <div class="panel-head">
-          <div>
-            <span class="section-tag">ANNUAL REPORT</span>
-            <h2>近一年年度报告</h2>
-          </div>
-          <span class="hint">月度新增用户 / 发布与训练进度</span>
-        </div>
-        <div id="annualChart" class="chart"></div>
-        <ul id="annualHighlights" class="highlights"></ul>
-      </section>
-
-      <section class="panel" id="feedback">
-        <div class="panel-head">
-          <div>
-            <span class="section-tag">FEEDBACK</span>
-            <h2>近一年用户反馈</h2>
-          </div>
-          <div class="filters" id="feedbackFilters"></div>
-        </div>
-        <div id="feedbackList" class="feedback-list"></div>
-      </section>
+    <div class="globe-wrap reveal" id="globe">
+      <canvas id="globe-canvas"></canvas>
     </div>
+
   </main>
 
-  <footer class="footer">
-    <div class="footer-inner">
-      <span>ZenCla · NesTim / Zode / RoZen</span>
-      <span>仅展示公开统计数据，许可与授权以各仓库 LICENSE 为准。</span>
-    </div>
+  <footer class="foot">
+    <a href="https://github.com/xnyxyzaf/ZenCla" target="_blank" rel="noopener noreferrer">github.com/xnyxyzaf/ZenCla</a>
   </footer>
+</div>
 
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+<script type="module" src="./app.js"></script>
 </body>
 </html>
