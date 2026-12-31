@@ -32,7 +32,7 @@ body{
   overflow-x:hidden;
 }
 
-/* 极淡的中心提亮，避免纯白死板；不想要删掉整段即可 */
+/* 极淡的中心提亮，避免纯白死板 */
 body::before{
   content:"";
   position:fixed;
@@ -53,6 +53,7 @@ body::before{
 }
 
 /* ================= 顶栏 ================= */
+
 .topbar{
   display:flex;
   align-items:center;
@@ -60,6 +61,7 @@ body::before{
   gap:20px;
   padding-top:clamp(18px,3vh,34px);
 }
+
 .brand{display:flex;align-items:center;text-decoration:none}
 .brand img{
   height:32px;
@@ -68,6 +70,7 @@ body::before{
   user-select:none;
   -webkit-user-drag:none;
 }
+
 .social{display:flex;gap:10px}
 
 .icon-btn{
@@ -87,6 +90,7 @@ body::before{
 .icon-btn:focus-visible,.btn:focus-visible{outline:2px solid #0B0B0B;outline-offset:3px}
 
 /* ================= 主区 ================= */
+
 .hero{
   flex:1;
   display:grid;
@@ -95,6 +99,7 @@ body::before{
   gap:clamp(24px,4vw,60px);
   padding-block:clamp(20px,4vh,52px) clamp(20px,3vh,40px);
 }
+
 .copy{min-width:0}
 
 .copy h1{
@@ -105,11 +110,13 @@ body::before{
   letter-spacing:-.012em;
   text-wrap:balance;
 }
+
 .copy h1 em{
   font-style:normal;
   position:relative;
   white-space:nowrap;
 }
+
 .copy h1 em::after{
   content:"";
   position:absolute;
@@ -145,6 +152,7 @@ body::before{
   white-space:nowrap;
   transition:transform .18s ease, background-color .22s ease, box-shadow .22s ease, opacity .25s ease;
 }
+
 .btn-solid{background:var(--btn-solid);box-shadow:0 16px 32px -20px rgba(0,0,0,.8)}
 .btn-solid:hover{transform:translateY(-2px);background:#000;box-shadow:0 22px 40px -20px rgba(0,0,0,.85)}
 .btn-muted{background:var(--btn-muted);box-shadow:0 16px 32px -22px rgba(0,0,0,.6)}
@@ -159,6 +167,7 @@ body::before{
 }
 
 /* ================= 验证区 ================= */
+
 .gate{
   margin-top:24px;
   display:flex;
@@ -167,6 +176,8 @@ body::before{
   flex-wrap:wrap;
   min-height:68px;
 }
+.gate[hidden]{display:none}
+
 #ts-slot{min-height:65px;display:flex;align-items:center}
 
 .gate-hint{
@@ -177,10 +188,10 @@ body::before{
   line-height:1.5;
   transition:color .2s ease;
 }
-.gate.is-ok .gate-hint{color:var(--ok);font-weight:600}
-.gate.is-ok .gate-hint::before{content:"\2713\00a0"}
-.gate.is-fail .gate-hint{color:var(--err)}
-.gate.is-fail .gate-hint::before{content:"!\00a0"}
+.gate-hint.is-ok{color:var(--ok);font-weight:600}
+.gate-hint.is-ok::before{content:"\2713\00a0"}
+.gate-hint.is-fail{color:var(--err)}
+.gate-hint.is-fail::before{content:"!\00a0"}
 
 /* 解锁瞬间的轻微回弹 */
 @keyframes unlockPop{
@@ -191,6 +202,7 @@ body::before{
 .btn.just-unlocked{animation:unlockPop .4s cubic-bezier(.22,.7,.28,1)}
 
 /* ================= 地球 ================= */
+
 .globe-wrap{
   position:relative;
   justify-self:end;
@@ -209,82 +221,4 @@ body::before{
   position:absolute;
   inset:14%;
   border-radius:50%;
-  background:radial-gradient(circle at 32% 26%,#F6F9FF 0%,#E9EFF8 55%,#DCE4EF 100%);
-  box-shadow:inset 0 0 70px rgba(255,255,255,.95),0 40px 80px -46px rgba(22,44,80,.42);
-  transition:opacity .8s ease;
-}
-.globe-wrap.is-ready::before{opacity:0}
-
-#globe-canvas{
-  display:block;
-  width:100%;
-  height:100%;
-  opacity:0;
-  transition:opacity 1s ease;
-}
-.globe-wrap.is-ready #globe-canvas{opacity:1}
-
-/* ================= 页脚 ================= */
-.foot{
-  padding-bottom:clamp(16px,3vh,30px);
-  font-size:.78rem;
-}
-.foot a{
-  color:var(--ink-soft);
-  text-decoration:none;
-  border-bottom:1px solid transparent;
-  transition:color .2s ease,border-color .2s ease;
-}
-.foot a:hover{color:var(--ink);border-bottom-color:var(--ink)}
-
-/* ================= 入场动画 ================= */
-@keyframes rise{
-  from{opacity:0;transform:translateY(14px)}
-  to{opacity:1;transform:none}
-}
-@keyframes globeIn{
-  from{opacity:0;transform:scale(.94)}
-  to{opacity:1;transform:none}
-}
-
-@media (prefers-reduced-motion: no-preference){
-  .reveal{animation:rise .82s cubic-bezier(.22,.7,.28,1) both}
-  [data-d="1"]{animation-delay:.06s}
-  [data-d="2"]{animation-delay:.14s}
-  [data-d="3"]{animation-delay:.22s}
-  [data-d="4"]{animation-delay:.3s}
-  [data-d="5"]{animation-delay:.4s}
-  .globe-wrap{animation:globeIn 1.1s cubic-bezier(.22,.7,.28,1) both;animation-delay:.16s}
-}
-
-/* ================= 响应式 ================= */
-@media (max-width:900px){
-  .hero{
-    grid-template-columns:1fr;
-    text-align:center;
-    gap:10px;
-    padding-block:6px 20px;
-  }
-  .globe-wrap{
-    order:-1;
-    justify-self:center;
-    width:min(300px,72vw);
-    margin-inline:auto;
-  }
-  .copy h1{font-size:clamp(1.55rem,6.2vw,2.15rem);line-height:1.34;margin-bottom:14px}
-  .lede{margin-bottom:24px;font-size:.93rem}
-  .cta{justify-content:center}
-  .gate{justify-content:center;flex-direction:column;gap:10px;margin-top:20px}
-  .gate-hint{text-align:center}
-  .foot{text-align:center}
-}
-
-@media (max-width:520px){
-  .shell{width:min(var(--shell),100% - 32px)}
-  .brand img{height:26px}
-  .icon-btn{width:40px;height:40px}
-  .icon-btn svg{width:18px;height:18px}
-  .btn{flex:1;padding:0 14px;height:50px;font-size:.9rem}
-  .cta{gap:10px}
-  #ts-slot{transform:scale(.92);transform-origin:center}
-}
+  background:radial-gradient(circle a
