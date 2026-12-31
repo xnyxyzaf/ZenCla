@@ -1,6 +1,10 @@
 /* =========================================================
    ZenCla · 配置区
    ========================================================= */
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
 const CONFIG = {
   // Turnstile 站点密钥（公开，放前端正常）
   SITEKEY: '0x4AAAAAAHHppvmggGx3W8Ye',
