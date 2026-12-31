@@ -1,5 +1,5 @@
 /* =========================================================
-   ZenCla · 配置区
+   ZenCla · app.js
    ========================================================= */
 
 import * as THREE from 'three';
@@ -9,15 +9,16 @@ const CONFIG = {
   // Turnstile 站点密钥（公开，放前端正常）
   SITEKEY: '0x4AAAAAAHHppvmggGx3W8Ye',
 
-  // 部署 Worker 后填这里，必须与 Worker 的 EXPECTED_ACTION 一致
-  VERIFY_ENDPOINT: 'https://zencla-verify.REPLACE-ME.workers.dev/',
+  // 服务端校验地址。留空 = 不启用验证
+  VERIFY_ENDPOINT: '',
+
+  // 必须与 Worker 的 EXPECTED_ACTION 一致
   ACTION: 'zencla-home',
 
-  // 只在本机看样式、还没部署 Worker 时，临时设 true。
-  // 这个开关一开就等于没有验证，绝不要带着 true 上线。
-  SKIP_VERIFY: false,
+  // true = 完全关闭人机验证，按钮直接可用
+  SKIP_VERIFY: true,
 
-  // 地球贴图。想本地化就下到 ./assets/textures/ 并改成相对路径
+  // 地球贴图主源；失败会自动换备用源
   TEX_BASE: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/planets/'
 };
 
@@ -30,21 +31,21 @@ const canvasEl = document.getElementById('globe-canvas');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let renderer = null;
-try{
+try {
   renderer = new THREE.WebGLRenderer({
     canvas: canvasEl,
     alpha: true,
     antialias: true,
     powerPreference: 'high-performance'
   });
-}catch(err){
+} catch (err) {
   console.warn('WebGL 不可用，保留静态占位球', err);
 }
 
-if (renderer){
+if (renderer && hostEl) {
   renderer.setClearAlpha(0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.1;
 
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
@@ -52,21 +53,47 @@ if (renderer){
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   camera.position.set(0, 0.5, 4.5);
 
-  const manager = new THREE.LoadingManager(
-    () => hostEl.classList.add('is-ready'),
-    () => hostEl.classList.add('is-ready')
-  );
-  const loader = new THREE.TextureLoader(manager);
+  /* ---------- 贴图：多源回退 + 首张到位即显示 ---------- */
 
-  function tex(file, srgb){
-    const t = loader.load(
-      CONFIG.TEX_BASE + file,
-      undefined,
-      undefined,
-      () => console.warn('贴图加载失败:', file)
-    );
+  const TEX_HOSTS = [
+    CONFIG.TEX_BASE,
+    'https://fastly.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/planets/',
+    'https://gcore.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/planets/',
+    'https://raw.githubusercontent.com/mrdoob/three.js/r160/examples/textures/planets/'
+  ];
+
+  let readyDone = false;
+  function markReady() {
+    if (readyDone) return;
+    readyDone = true;
+    hostEl.classList.add('is-ready');
+  }
+  // 兜底：2.5 秒后无论贴图是否到位，先让画布可见
+  setTimeout(markReady, 2500);
+
+  function tex(file, srgb, onDone) {
+    const t = new THREE.Texture();
+    t.colorSpace = srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace;
     t.anisotropy = maxAniso;
-    if (srgb !== false) t.colorSpace = THREE.SRGBColorSpace;
+
+    let i = 0;
+    (function attempt() {
+      if (i >= TEX_HOSTS.length) {
+        console.warn('贴图所有源均失败:', file);
+        return;
+      }
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        t.image = img;
+        t.needsUpdate = true;
+        markReady();
+        if (onDone) onDone();
+      };
+      img.onerror = () => { i++; attempt(); };
+      img.src = TEX_HOSTS[i] + file;
+    })();
+
     return t;
   }
 
@@ -74,36 +101,41 @@ if (renderer){
   const globe = new THREE.Group();
   scene.add(globe);
 
-  /* 地表：颜色 + 法线 + 镜面高光（海洋反光） */
-  globe.add(new THREE.Mesh(
-    new THREE.SphereGeometry(R, 96, 96),
-    new THREE.MeshPhongMaterial({
-      map:         tex('earth_atmos_2048.jpg'),
-      normalMap:   tex('earth_normal_2048.jpg', false),
-      normalScale: new THREE.Vector2(0.9, 0.9),
-      specularMap: tex('earth_specular_2048.jpg', false),
-      specular:    new THREE.Color(0x2f2f2f),
-      shininess:   14
-    })
-  ));
+  /* ---------- 地表：颜色 + 法线 + 镜面高光 ---------- */
 
-  /* 云层：略大半径、半透明、独立缓慢自转 */
-  const clouds = new THREE.Mesh(
-    new THREE.SphereGeometry(R * 1.006, 96, 96),
-    new THREE.MeshPhongMaterial({
-      map: tex('earth_clouds_1024.png'),
-      transparent: true,
-      opacity: 0.88,
-      depthWrite: false
-    })
-  );
+  const surfaceMat = new THREE.MeshPhongMaterial({
+    color: 0x16375a,                     // 贴图到位前的深蓝底，避免白球
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    specular: new THREE.Color(0x2f2f2f),
+    shininess: 14
+  });
+
+  surfaceMat.map = tex('earth_atmos_2048.jpg', true, () => {
+    surfaceMat.color.set(0xffffff);      // 贴图到了恢复正常配色
+  });
+  surfaceMat.normalMap = tex('earth_normal_2048.jpg', false);
+  surfaceMat.specularMap = tex('earth_specular_2048.jpg', false);
+
+  globe.add(new THREE.Mesh(new THREE.SphereGeometry(R, 96, 96), surfaceMat));
+
+  /* ---------- 云层 ---------- */
+
+  const cloudsMat = new THREE.MeshPhongMaterial({
+    transparent: true,
+    opacity: 0.86,
+    depthWrite: false
+  });
+  cloudsMat.map = tex('earth_clouds_1024.png', true);
+
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(R * 1.006, 96, 96), cloudsMat);
   globe.add(clouds);
 
-  /* 大气：菲涅尔边缘辉光，BackSide 所以只在外圈露出 */
+  /* ---------- 大气：菲涅尔边缘辉光 ---------- */
+
   const atmo = new THREE.Mesh(
     new THREE.SphereGeometry(R * 1.14, 96, 96),
     new THREE.ShaderMaterial({
-      uniforms:{
+      uniforms: {
         uColor:    { value: new THREE.Color(0x6BA6E8) },
         uPower:    { value: 2.6 },
         uStrength: { value: 0.62 }
@@ -130,7 +162,8 @@ if (renderer){
   );
   globe.add(atmo);
 
-  /* 光照：白底页面要柔和，不能死黑 */
+  /* ---------- 光照：白底页面要柔和 ---------- */
+
   const keyLight = new THREE.DirectionalLight(0xffffff, 2.15);
   keyLight.position.set(-2.4, 1.5, 2.2);
   scene.add(keyLight);
@@ -141,7 +174,8 @@ if (renderer){
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.44));
 
-  /* 交互：拖拽 360° + 滚轮缩放 + 双指捏合 */
+  /* ---------- 交互：拖拽 360° + 滚轮缩放 + 双指捏合 ---------- */
+
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enablePan = false;
   controls.enableDamping = true;
@@ -150,12 +184,10 @@ if (renderer){
   controls.zoomSpeed = 0.8;
   controls.minDistance = 3.2;
   controls.maxDistance = 6.4;
+  controls.enableZoom = true;
   controls.autoRotate = !reduceMotion;
   controls.autoRotateSpeed = 0.55;
-  controls.touches = {
-    ONE: THREE.TOUCH.ROTATE,
-    TWO: THREE.TOUCH.DOLLY_ROTATE
-  };
+  controls.touches = { TWO: THREE.TOUCH.DOLLY_ROTATE };
 
   let resumeTimer;
   controls.addEventListener('start', () => {
@@ -164,12 +196,14 @@ if (renderer){
   });
   controls.addEventListener('end', () => {
     clearTimeout(resumeTimer);
-    if (!reduceMotion){
+    if (!reduceMotion) {
       resumeTimer = setTimeout(() => { controls.autoRotate = true; }, 2600);
     }
   });
 
-  function resize(){
+  /* ---------- 尺寸 ---------- */
+
+  function resize() {
     const rect = hostEl.getBoundingClientRect();
     const w = Math.max(1, rect.width);
     const h = Math.max(1, rect.height);
@@ -178,15 +212,18 @@ if (renderer){
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
+
   resize();
-  if ('ResizeObserver' in window){
+  if ('ResizeObserver' in window) {
     new ResizeObserver(resize).observe(hostEl);
   } else {
     window.addEventListener('resize', resize);
   }
 
+  /* ---------- 渲染循环 ---------- */
+
   const clock = new THREE.Clock();
-  (function loop(){
+  (function loop() {
     requestAnimationFrame(loop);
     const dt = clock.getDelta();
     if (!reduceMotion) clouds.rotation.y += dt * 0.012;
@@ -196,162 +233,110 @@ if (renderer){
 }
 
 /* =========================================================
-   2. Cloudflare Turnstile 人机验证（服务端校验）
+   2. 人机验证（默认关闭；开起来才加载 Turnstile）
    ========================================================= */
 
-const gateEl    = document.getElementById('gate');
-const hintEl    = document.getElementById('gate-hint');
-const targetBtns = [
-  document.getElementById('btn-start'),
-  document.getElementById('btn-find')
-].filter(Boolean);
+const gateEl = document.getElementById('gate');
+const hintEl = document.getElementById('gate-hint');
+const slotEl = document.getElementById('ts-slot');
+const btns = ['btn-start', 'btn-find']
+  .map((id) => document.getElementById(id))
+  .filter(Boolean);
 
-const REASON_TEXT = {
-  verify_failed:         '验证未通过，请重新验证',
-  missing_or_invalid_token: '验证信息缺失，请重新验证',
-  timeout_or_duplicate:  '验证已过期，请重新验证',
-  hostname_mismatch:     '验证来源不匹配',
-  action_mismatch:       '验证场景不匹配',
-  origin_not_allowed:    '当前来源未被允许',
-  siteverify_unreachable:'验证服务暂时不可用，请稍后重试'
-};
-
-let widgetId = null;
-let unlocked = false;
-let verifying = false;
-
-const ENDPOINT_READY =
-  CONFIG.VERIFY_ENDPOINT.startsWith('http') &&
-  !CONFIG.VERIFY_ENDPOINT.includes('REPLACE-ME');
-
-function setHint(text, state){
+function setHint(text, cls) {
+  if (!hintEl) return;
   hintEl.textContent = text;
-  gateEl.classList.remove('is-ok', 'is-fail');
-  if (state) gateEl.classList.add(state);
+  hintEl.classList.remove('is-ok', 'is-fail');
+  if (cls) hintEl.classList.add(cls);
 }
 
-function lock(){
-  unlocked = false;
-  targetBtns.forEach(b => b.classList.add('is-locked'));
+function unlock() {
+  btns.forEach((b) => b.classList.remove('is-locked'));
+  if (gateEl) gateEl.hidden = true;
 }
 
-function unlock(){
-  if (unlocked) return;
-  unlocked = true;
-  targetBtns.forEach(b => {
-    b.classList.remove('is-locked');
-    b.classList.add('just-unlocked');
-    setTimeout(() => b.classList.remove('just-unlocked'), 500);
-  });
-  setHint('验证通过，欢迎', 'is-ok');
+function lock() {
+  btns.forEach((b) => b.classList.add('is-locked'));
+  if (gateEl) gateEl.hidden = false;
 }
 
-/* 把 token 交给 Worker 校验，8 秒超时 */
-async function verifyOnServer(token){
-  const ctrl  = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
-  try{
-    const res = await fetch(CONFIG.VERIFY_ENDPOINT, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token }),
-      signal: ctrl.signal
-    });
-    const data = await res.json().catch(() => ({}));
-    return {
-      ok: res.ok && data.ok === true,
-      reason: data.reason || ('http_' + res.status)
-    };
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const verifyEnabled = CONFIG.SKIP_VERIFY === false && CONFIG.VERIFY_ENDPOINT !== '';
 
-async function handleToken(token){
-  if (verifying) return;
-  verifying = true;
-  setHint('正在验证…');
-
-  try{
-    if (!ENDPOINT_READY){
-      console.error('[ZenCla] 还没配置 VERIFY_ENDPOINT，无法服务端校验');
-      lock();
-      setHint('验证服务尚未配置', 'is-fail');
-      return;
-    }
-
-    const r = await verifyOnServer(token);
-    if (r.ok){
-      unlock();
-    } else {
-      lock();
-      setHint(REASON_TEXT[r.reason] || '验证未通过，请重试', 'is-fail');
-      if (widgetId !== null) window.turnstile.reset(widgetId);
-    }
-  }catch(err){
-    lock();
-    setHint('无法连接验证服务器，请稍后重试', 'is-fail');
-    if (widgetId !== null) window.turnstile.reset(widgetId);
-  }finally{
-    verifying = false;
-  }
-}
-
-/* 初始化状态 */
-if (CONFIG.SKIP_VERIFY){
+if (!verifyEnabled) {
   unlock();
-  setHint('已跳过验证（仅调试）', 'is-ok');
-  console.warn('[ZenCla] SKIP_VERIFY = true，验证已关闭，上线前务必改回 false');
+  console.info('[ZenCla] 人机验证未启用，按钮直接可用');
 } else {
   lock();
-  setHint('完成验证后即可进入');
+  setHint('正在加载验证…');
+  bootTurnstile();
 }
 
-/* 等 turnstile 脚本就绪，最长约 8 秒 */
-function waitTurnstile(done, fail, tries = 0){
-  if (window.turnstile && typeof window.turnstile.render === 'function') return done();
+function bootTurnstile() {
+  const s = document.createElement('script');
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  s.async = true;
+  s.defer = true;
+  s.onerror = () => setHint('验证组件加载失败，请刷新重试', 'is-fail');
+  s.onload = () => {
+    waitFor(
+      () => window.turnstile && typeof window.turnstile.render === 'function',
+      renderWidget,
+      () => setHint('验证组件加载超时，请刷新重试', 'is-fail')
+    );
+  };
+  document.head.appendChild(s);
+}
+
+function waitFor(test, ok, fail, tries) {
+  tries = tries || 0;
+  if (test()) return ok();
   if (tries >= 160) return fail();
-  setTimeout(() => waitTurnstile(done, fail, tries + 1), 50);
+  setTimeout(() => waitFor(test, ok, fail, tries + 1), 50);
 }
 
-if (!CONFIG.SKIP_VERIFY){
-  waitTurnstile(
-    () => {
-      try{
-        widgetId = window.turnstile.render('#ts-slot', {
-          sitekey: CONFIG.SITEKEY,
-          theme: 'light',
-          size: 'normal',
-          language: 'zh-cn',
-          action: CONFIG.ACTION,
-          callback: (token) => handleToken(token),
-          'expired-callback': () => {
-            lock();
-            setHint('验证已过期，请重新验证');
-            if (widgetId !== null) window.turnstile.reset(widgetId);
-          },
-          'timeout-callback': () => {
-            lock();
-            setHint('验证超时，请重新验证');
-          },
-          'error-callback': (code) => {
-            lock();
-            console.warn('[ZenCla] Turnstile error:', code);
-            setHint('验证组件出错，请刷新页面重试', 'is-fail');
-          }
-        });
+let widgetId = null;
 
-        if (!ENDPOINT_READY){
-          console.error('[ZenCla] VERIFY_ENDPOINT 未配置，验证通过后也不会解锁');
-          setHint('请输入验证，但服务端尚未配置', 'is-fail');
-        }
-      }catch(e){
-        console.warn(e);
-        setHint('验证组件初始化失败', 'is-fail');
-      }
-    },
-    () => {
-      setHint('验证组件加载失败：请检查网络（部分地区需代理）后刷新', 'is-fail');
+function renderWidget() {
+  try {
+    widgetId = window.turnstile.render(slotEl, {
+      sitekey: CONFIG.SITEKEY,
+      theme: 'light',
+      size: 'normal',
+      language: 'zh-cn',
+      action: CONFIG.ACTION,
+      callback: (token) => submitToken(token),
+      'expired-callback': () => {
+        lock();
+        setHint('验证已过期，请重新完成验证');
+      },
+      'error-callback': () => setHint('验证出错，请刷新重试', 'is-fail')
+    });
+    setHint('完成验证后即可进入');
+  } catch (err) {
+    console.warn('Turnstile 渲染失败', err);
+    setHint('验证组件初始化失败，请刷新重试', 'is-fail');
+  }
+}
+
+async function submitToken(token) {
+  if (!token) return;
+  setHint('正在校验…');
+  try {
+    const res = await fetch(CONFIG.VERIFY_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok === true) {
+      setHint('验证通过', 'is-ok');
+      unlock();
+    } else {
+      setHint('校验未通过，请重试', 'is-fail');
+      if (widgetId !== null && window.turnstile) window.turnstile.reset(widgetId);
     }
-  );
+  } catch (err) {
+    console.warn('校验请求失败', err);
+    setHint('网络异常，校验请求未能送达', 'is-fail');
+  }
 }
