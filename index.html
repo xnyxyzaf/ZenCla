@@ -7,12 +7,7 @@
 <meta name="description" content="ZenCla——一个为了用户，自研和兼容而生的组织。">
 <meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin>
 <link rel="stylesheet" href="./style.css">
-
-<!-- Turnstile：显式渲染，由 app.js 调用 turnstile.render() -->
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-
 <script type="importmap">
 {
   "imports": {
@@ -51,13 +46,12 @@
       <p class="lede reveal" data-d="3">ZenCla——一个为了用户，自研和兼容而生的组织</p>
 
       <div class="cta reveal" data-d="4">
-        <!-- 两个按钮的去向还没定，先用占位锚点 -->
-        <a class="btn btn-solid is-locked" id="btn-start" href="#start">开始你的里程</a>
-        <a class="btn btn-muted is-locked" id="btn-find" href="#find">查找你需要的</a>
+        <a class="btn btn-solid" id="btn-start" href="#start">开始你的里程</a>
+        <a class="btn btn-muted" id="btn-find" href="#find">查找你需要的</a>
       </div>
 
-      <!-- 人机验证：服务端校验通过后解锁上面两个按钮 -->
-      <div class="gate reveal" data-d="5" id="gate">
+      <!-- 人机验证：默认隐藏，CONFIG 里开启后才显示 -->
+      <div class="gate reveal" data-d="5" id="gate" hidden>
         <div id="ts-slot" aria-label="人机验证"></div>
         <p class="gate-hint" id="gate-hint">完成验证后即可进入</p>
       </div>
