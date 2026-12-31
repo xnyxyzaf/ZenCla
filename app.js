@@ -1,281 +1,243 @@
-(function () {
-  "use strict";
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-  const data = window.OFFICIAL_DATA;
-  if (!data) {
-    console.error("未找到 window.OFFICIAL_DATA，请检查 data.js。");
-    return;
+/* =========================================================
+   1. WebGL 地球
+   ========================================================= */
+
+/* 贴图来源：three.js 官方示例纹理。
+   想完全本地化：把 4 张图下到 ./assets/textures/，把这里改成 './assets/textures/' */
+const TEX_BASE = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/planets/';
+
+const host   = document.getElementById('globe');
+const canvas = document.getElementById('globe-canvas');
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let renderer = null;
+try{
+  renderer = new THREE.WebGLRenderer({
+    canvas, alpha:true, antialias:true, powerPreference:'high-performance'
+  });
+}catch(err){
+  console.warn('WebGL 不可用，保留静态占位球', err);
+}
+
+if (renderer){
+  renderer.setClearAlpha(0);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+  const scene  = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  camera.position.set(0, 0.5, 4.5);
+
+  const manager = new THREE.LoadingManager(
+    () => host.classList.add('is-ready'),
+    () => host.classList.add('is-ready')
+  );
+  const loader = new THREE.TextureLoader(manager);
+
+  function tex(file, srgb){
+    const t = loader.load(TEX_BASE + file, undefined, undefined,
+      () => console.warn('贴图加载失败:', file));
+    t.anisotropy = maxAniso;
+    if (srgb !== false) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
   }
 
-  const TURNSTILE_SITEKEY = "0x4AAAAAAHHppvmggGx3W8Ye";
+  const R = 1;
+  const globe = new THREE.Group();
+  scene.add(globe);
 
-  const turnstileContainer = document.getElementById("turnstile-container");
-  const gateStatus = document.getElementById("gateStatus");
-  const gateDot = document.getElementById("gateDot");
-  const dashboardContent = document.getElementById("dashboardContent");
-  const lastSyncEl = document.getElementById("lastSync");
+  /* 地表：颜色 + 法线 + 镜面高光（海洋反光） */
+  globe.add(new THREE.Mesh(
+    new THREE.SphereGeometry(R, 96, 96),
+    new THREE.MeshPhongMaterial({
+      map:         tex('earth_atmos_2048.jpg'),
+      normalMap:   tex('earth_normal_2048.jpg', false),
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      specularMap: tex('earth_specular_2048.jpg', false),
+      specular:    new THREE.Color(0x2f2f2f),
+      shininess:   14
+    })
+  ));
 
-  let activeFilter = "全部";
-  let turnstileWidgetId = null;
-  let isUnlocked = false;
+  /* 云层：略大半径、半透明、独立缓慢自转 */
+  const clouds = new THREE.Mesh(
+    new THREE.SphereGeometry(R * 1.006, 96, 96),
+    new THREE.MeshPhongMaterial({
+      map: tex('earth_clouds_1024.png'),
+      transparent:true,
+      opacity:0.88,
+      depthWrite:false
+    })
+  );
+  globe.add(clouds);
 
-  function escapeHtml(value) {
-    return String(value ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+  /* 大气：菲涅尔边缘辉光，BackSide 只在外圈露出 */
+  const atmo = new THREE.Mesh(
+    new THREE.SphereGeometry(R * 1.14, 96, 96),
+    new THREE.ShaderMaterial({
+      uniforms:{
+        uColor:   { value: new THREE.Color(0x6BA6E8) },
+        uPower:   { value: 2.6 },
+        uStrength:{ value: 0.62 }
+      },
+      vertexShader:`
+        varying vec3 vN;
+        void main(){
+          vN = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader:`
+        uniform vec3 uColor; uniform float uPower; uniform float uStrength;
+        varying vec3 vN;
+        void main(){
+          float rim = 1.0 - abs(dot(vN, vec3(0.0, 0.0, 1.0)));
+          gl_FragColor = vec4(uColor, pow(rim, uPower) * uStrength);
+        }`,
+      transparent:true,
+      side:THREE.BackSide,
+      depthWrite:false
+    })
+  );
+  globe.add(atmo);
+
+  /* 光照：白底页面要柔和 */
+  const key = new THREE.DirectionalLight(0xffffff, 2.15);
+  key.position.set(-2.4, 1.5, 2.2);
+  scene.add(key);
+
+  const fill = new THREE.DirectionalLight(0xdfe9ff, 0.55);
+  fill.position.set(2.6, -0.9, 1.4);
+  scene.add(fill);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.44));
+
+  /* 交互：拖拽 360° + 滚轮缩放 + 双指捏合 */
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enablePan   = false;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.rotateSpeed = 0.85;
+  controls.zoomSpeed   = 0.8;
+  controls.minDistance = 3.2;
+  controls.maxDistance = 6.4;
+  controls.autoRotate  = !reduce;
+  controls.autoRotateSpeed = 0.55;
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
+
+  let resumeTimer;
+  controls.addEventListener('start', () => {
+    controls.autoRotate = false;
+    clearTimeout(resumeTimer);
+  });
+  controls.addEventListener('end', () => {
+    clearTimeout(resumeTimer);
+    if (!reduce) resumeTimer = setTimeout(() => { controls.autoRotate = true; }, 2600);
+  });
+
+  function resize(){
+    const r = host.getBoundingClientRect();
+    const w = Math.max(1, r.width), h = Math.max(1, r.height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
   }
+  resize();
+  if ('ResizeObserver' in window) new ResizeObserver(resize).observe(host);
+  else window.addEventListener('resize', resize);
 
-  function setStatus(text, state) {
-    if (gateStatus) gateStatus.textContent = text;
-    if (!gateDot) return;
-    gateDot.className = "dot" + (state ? " " + state : "");
-  }
+  const clock = new THREE.Clock();
+  (function loop(){
+    requestAnimationFrame(loop);
+    const dt = clock.getDelta();
+    if (!reduce) clouds.rotation.y += dt * 0.012;
+    controls.update();
+    renderer.render(scene, camera);
+  })();
+}
 
-  // ===== 顶部三栏卡片 =====
-  function renderFeatureCards() {
-    const wrap = document.getElementById("overviewCards");
-    if (!wrap) return;
+/* =========================================================
+   2. Cloudflare Turnstile 人机验证
+   ========================================================= */
 
-    const products = data.products || [];
-    const latest = products[0] || { version: "v0.0", updated: "--" };
-    const feedbacks = data.feedbacks || [];
-    const avgRating = feedbacks.length
-      ? (feedbacks.reduce((s, f) => s + (Number(f.rating) || 0), 0) / feedbacks.length).toFixed(1)
-      : "--";
-    const totalUsers = (data.overview && data.overview[0] && data.overview[0].value) || "--";
+const SITEKEY = '0x4AAAAAAHHppvmggGx3W8Ye';   // 站点密钥，公开，放前端正常
 
-    wrap.innerHTML = `
-      <article class="f-card">
-        <div class="f-cover c1"><span class="big">2026</span></div>
-        <div class="f-body">
-          <h3>近一年年度报告</h3>
-          <p>累计用户基数：${escapeHtml(totalUsers)}。记录发布节奏与训练进度。</p>
-          <a class="f-link" href="#annual">查看年度报告 →</a>
-        </div>
-      </article>
+const slot    = document.getElementById('ts-slot');
+const gate    = document.getElementById('gate');
+const hint    = document.getElementById('gate-hint');
+const targets = [document.getElementById('btn-start'), document.getElementById('btn-find')];
 
-      <article class="f-card">
-        <div class="f-cover c2"><span class="big">${escapeHtml(latest.version)}</span></div>
-        <div class="f-body">
-          <h3>产品规格与版本</h3>
-          <p>NesTim · Zode · RoZen 当前版本与最后更新时间。</p>
-          <a class="f-link" href="#products">查看产品规格 →</a>
-        </div>
-      </article>
+let widgetId = null;
+let unlocked = false;
 
-      <article class="f-card">
-        <div class="f-cover c3"><span class="big">${escapeHtml(avgRating)}★</span></div>
-        <div class="f-body">
-          <h3>近一年用户反馈</h3>
-          <p>共 ${feedbacks.length} 条公开反馈，平均评分 ${escapeHtml(avgRating)}。</p>
-          <a class="f-link" href="#feedback">查看用户反馈 →</a>
-        </div>
-      </article>
-    `;
-  }
+function setHint(text, state){
+  hint.textContent = text;
+  gate.classList.remove('is-ok', 'is-fail');
+  if (state) gate.classList.add(state);
+}
 
-  // ===== 数据区渲染 =====
-  function renderOverview() {
-    if (lastSyncEl) lastSyncEl.textContent = data.lastSync || "--";
-    const grid = document.getElementById("overviewGrid");
-    if (!grid) return;
+function lock(){
+  unlocked = false;
+  targets.forEach(b => b.classList.add('is-locked'));
+}
 
-    grid.innerHTML = (data.overview || []).map((item) => `
-      <div class="stat-card">
-        <div class="label">${escapeHtml(item.label)}</div>
-        <div class="value">${escapeHtml(item.value)}</div>
-        <div class="note">${escapeHtml(item.note || "")}</div>
-      </div>
-    `).join("");
-  }
+function unlock(){
+  if (unlocked) return;
+  unlocked = true;
+  targets.forEach(b => {
+    b.classList.remove('is-locked');
+    b.classList.add('just-unlocked');
+    setTimeout(() => b.classList.remove('just-unlocked'), 500);
+  });
+  setHint('验证通过，欢迎', 'is-ok');
+}
 
-  function renderProducts() {
-    const el = document.getElementById("productList");
-    if (!el) return;
+lock();
+setHint('完成验证后即可进入');
 
-    el.innerHTML = (data.products || []).map((p) => `
-      <article class="product-card">
-        <h3>${escapeHtml(p.name)} <span class="badge">${escapeHtml(p.version)}</span></h3>
-        <p class="meta">最后更新：${escapeHtml(p.updated)}</p>
-        <p class="meta">状态：${escapeHtml(p.status)}</p>
-        <ul class="spec-list">
-          ${(p.specs || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}
-        </ul>
-      </article>
-    `).join("");
-  }
+/* 等待 turnstile 脚本就绪（最长约 8 秒），失败则给提示 */
+function waitTurnstile(done, fail, tries = 0){
+  if (window.turnstile && typeof window.turnstile.render === 'function') return done();
+  if (tries >= 160) return fail();
+  setTimeout(() => waitTurnstile(done, fail, tries + 1), 50);
+}
 
-  function renderChart() {
-    const chartEl = document.getElementById("annualChart");
-    const highlightsEl = document.getElementById("annualHighlights");
-    if (!chartEl || !highlightsEl) return;
-
-    const months = (data.annualReport && data.annualReport.months) || [];
-    const maxUsers = Math.max(1, ...months.map((m) => Number(m.users) || 0));
-
-    chartEl.innerHTML = months.map((m) => {
-      const users = Number(m.users) || 0;
-      const heightPct = Math.max(4, Math.round((users / maxUsers) * 100));
-      return `
-        <div class="bar-wrap" title="${escapeHtml(m.month)}: ${users}">
-          <span class="bar-val">${users}</span>
-          <div class="bar" style="height:${heightPct}%"></div>
-          <span class="bar-label">${escapeHtml(m.month)}</span>
-        </div>
-      `;
-    }).join("");
-
-    highlightsEl.innerHTML =
-      ((data.annualReport && data.annualReport.highlights) || [])
-        .map((h) => `<li>${escapeHtml(h)}</li>`)
-        .join("");
-  }
-
-  function renderFeedbacks() {
-    const listEl = document.getElementById("feedbackList");
-    if (!listEl) return;
-
-    const all = data.feedbacks || [];
-    const list = activeFilter === "全部"
-      ? all
-      : all.filter((f) => f.product === activeFilter);
-
-    listEl.innerHTML = list.map((f) => {
-      const rating = Math.max(0, Math.min(5, Number(f.rating) || 0));
-      const stars = "★".repeat(rating) + "☆".repeat(5 - rating);
-      return `
-        <div class="feedback-item">
-          <div class="feedback-top">
-            <span>${escapeHtml(f.date)} · ${escapeHtml(f.product)}</span>
-            <span>评分：${stars}</span>
-          </div>
-          <div class="feedback-content">${escapeHtml(f.content)}</div>
-          <div class="feedback-tags">
-            ${(f.tags || []).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join("")}
-          </div>
-        </div>
-      `;
-    }).join("");
-  }
-
-  function renderFilters() {
-    const filtersEl = document.getElementById("feedbackFilters");
-    if (!filtersEl) return;
-
-    const products = ["全部", ...new Set((data.feedbacks || []).map((f) => f.product))];
-    filtersEl.innerHTML = products.map((p) => `
-      <button type="button" class="filter-btn ${p === activeFilter ? "active" : ""}" data-filter="${escapeHtml(p)}">
-        ${escapeHtml(p)}
-      </button>
-    `).join("");
-
-    filtersEl.querySelectorAll("button").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        activeFilter = btn.dataset.filter || "全部";
-        renderFilters();
-        renderFeedbacks();
+waitTurnstile(
+  () => {
+    try{
+      widgetId = window.turnstile.render('#ts-slot', {
+        sitekey: SITEKEY,
+        theme: 'light',
+        size: 'normal',
+        language: 'zh-cn',
+        action: 'zencla-home',
+        callback: () => unlock(),
+        'expired-callback': () => {
+          lock();
+          setHint('验证已过期，请重新验证');
+          window.turnstile.reset(widgetId);
+        },
+        'timeout-callback': () => {
+          lock();
+          setHint('验证超时，请重新验证');
+        },
+        'error-callback': (code) => {
+          lock();
+          console.warn('Turnstile error:', code);
+          setHint('验证组件出错，请刷新页面重试');
+        }
       });
-    });
-  }
-
-  function renderAll() {
-    renderOverview();
-    renderProducts();
-    renderChart();
-    renderFilters();
-    renderFeedbacks();
-  }
-
-  // ===== Turnstile =====
-  function unlockDashboard() {
-    if (isUnlocked) return;
-    isUnlocked = true;
-
-    setStatus("验证成功，正在加载官方数据...", "ok");
-    dashboardContent.classList.remove("dashboard-locked");
-    renderAll();
-  }
-
-  function onTurnstileSuccess(token) {
-    console.log("Turnstile token:", token);
-    unlockDashboard();
-  }
-
-  function onTurnstileError(code) {
-    console.error("Turnstile error:", code);
-    setStatus("验证失败，请刷新重试。", "error");
-  }
-
-  function onTurnstileExpired() {
-    setStatus("验证已过期，请重新验证。", "wait");
-    if (window.turnstile && turnstileWidgetId !== null) {
-      try {
-        window.turnstile.reset(turnstileWidgetId);
-      } catch (e) {
-        console.warn(e);
-      }
+    }catch(e){
+      console.warn(e);
+      setHint('验证组件初始化失败', 'is-fail');
     }
+  },
+  () => {
+    setHint('验证组件加载失败：请检查网络（部分地区需代理）后刷新', 'is-fail');
   }
-
-  function initTurnstile() {
-    if (!window.turnstile || !turnstileContainer) return false;
-    if (turnstileWidgetId !== null) return true;
-
-    try {
-      turnstileWidgetId = window.turnstile.render(turnstileContainer, {
-        sitekey: TURNSTILE_SITEKEY,
-        theme: "light",
-        language: "zh-cn",
-        callback: onTurnstileSuccess,
-        "error-callback": onTurnstileError,
-        "expired-callback": onTurnstileExpired
-      });
-      setStatus("等待完成人机验证...", "wait");
-      return true;
-    } catch (err) {
-      console.error(err);
-      setStatus("验证组件渲染失败，请检查 Sitekey 或网络。", "error");
-      return false;
-    }
-  }
-
-  window.onTurnstileReady = function () {
-    initTurnstile();
-  };
-
-  function boot() {
-    renderFeatureCards();
-    renderOverview();
-    renderProducts();
-    renderChart();
-    renderFilters();
-    renderFeedbacks();
-    setStatus("等待完成人机验证...", "wait");
-
-    if (window.turnstile) {
-      initTurnstile();
-      return;
-    }
-
-    let attempts = 0;
-    const timer = setInterval(() => {
-      attempts += 1;
-      if (window.turnstile) {
-        clearInterval(timer);
-        initTurnstile();
-      } else if (attempts >= 30) {
-        clearInterval(timer);
-        setStatus("验证组件加载超时，请检查网络后刷新。", "error");
-      }
-    }, 300);
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot);
-  } else {
-    boot();
-  }
-})();
+);
