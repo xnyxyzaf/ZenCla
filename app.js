@@ -1,84 +1,159 @@
-/* =========================================================
-   ZenCla · app.js  v7
-   - 不依赖 importmap / ES Module / OrbitControls
-   - three.js 只保留实测可用的源，串行回退
-   - 贴图 fastly 优先（jsdelivr 主域不可用）
-   - 拖拽 / 滚轮 / 双指 全部手写
-   - 首帧渲染成功才揭开占位球，并短暂显示「地球已渲染」
-   ========================================================= */
+/* ============================================================
+   ZenCla · app.js  v8
+   地球：three.js r0.147.0（UMD，含 three.min.js 的最后稳定线）
+         + 手写拖拽 / 滚轮 / 双指捏合
+   ------------------------------------------------------------
+   关键修正
+   1. three.js 版本降到 0.147.0 —— r160 已删除 build/three.min.js，
+      此前五个 CDN 全部 404，这是长期白屏的真因
+   2. 不用 ResizeObserver —— 消除 "loop completed with undelivered
+      notifications" 被误报为脚本错误
+   3. 容器尺寸三重兜底，永远不会算出 0 / NaN
+   4. 先渲染后贴图：贴图挂了球也照样转，不会白屏
+   ============================================================ */
 (function () {
   'use strict';
 
-  var host = document.getElementById('globe');
+  var host   = document.getElementById('globe');
   var canvas = document.getElementById('globe-canvas');
+  var note   = document.getElementById('globe-note');
   if (!host || !canvas) return;
 
-  function note(text) {
-    var p = host.querySelector('.globe-note');
-    if (!p) {
-      p = document.createElement('p');
-      p.className = 'globe-note';
-      p.style.cssText = 'position:absolute;left:0;right:0;bottom:-4px;margin:0;text-align:center;font-size:12px;line-height:1.6;color:#8a8a8a;';
-      host.appendChild(p);
-    }
-    p.textContent = text;
+  function say(t) {
+    if (!note) return;
+    note.textContent = t;
+    note.style.display = 'block';
+  }
+  function quiet() {
+    if (!note) return;
+    note.style.display = 'none';
   }
 
-  var SOURCES = [
-    'https://cdn.staticfile.net/three.js/0.160.0/three.min.js',
-    'https://cdn.bootcdn.net/ajax/libs/three.js/0.160.0/three.min.js',
-    'https://lib.baomitu.com/three.js/0.160.0/three.min.js',
-    'https://unpkg.com/three@0.160.0/build/three.min.js'
+  /* ---------------- three.js：五源串行 ---------------- */
+  var VER = '0.147.0';
+  var CDNS = [
+    'https://cdn.staticfile.net/three.js/' + VER + '/three.min.js',
+    'https://cdn.bootcdn.net/ajax/libs/three.js/' + VER + '/three.min.js',
+    'https://lib.baomitu.com/three.js/' + VER + '/three.min.js',
+    'https://unpkg.com/three@' + VER + '/build/three.min.js',
+    'https://cdn.jsdelivr.net/npm/three@' + VER + '/build/three.min.js'
   ];
 
-  var cursor = 0;
+  function loadScript(src, ms) {
+    return new Promise(function (resolve, reject) {
+      var el = document.createElement('script');
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        if (el.parentNode) el.parentNode.removeChild(el);
+        reject(new Error('timeout'));
+      }, ms);
 
-  function next() {
-    if (cursor >= SOURCES.length) {
-      note('地球引擎下载失败，请刷新重试');
-      return;
-    }
-
-    var el = document.createElement('script');
-    var done = false;
-
-    var timer = window.setTimeout(function () {
-      if (done) return;
-      done = true;
-      el.onload = null;
-      el.onerror = null;
-      if (el.parentNode) el.parentNode.removeChild(el);
-      cursor += 1;
-      next();
-    }, 9000);
-
-    el.onload = function () {
-      if (done) return;
-      done = true;
-      window.clearTimeout(timer);
-      if (window.THREE && window.THREE.WebGLRenderer) {
-        start(window.THREE);
-      } else {
-        cursor += 1;
-        next();
-      }
-    };
-
-    el.onerror = function () {
-      if (done) return;
-      done = true;
-      window.clearTimeout(timer);
-      if (el.parentNode) el.parentNode.removeChild(el);
-      cursor += 1;
-      next();
-    };
-
-    el.src = SOURCES[cursor];
-    el.async = true;
-    document.head.appendChild(el);
+      el.src = src;
+      el.async = true;
+      el.onload = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      el.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (el.parentNode) el.parentNode.removeChild(el);
+        reject(new Error('error'));
+      };
+      document.head.appendChild(el);
+    });
   }
 
+  function loadThree(i) {
+    var idx = i || 0;
+    if (idx >= CDNS.length) return Promise.reject(new Error('all down'));
+    say('正在加载 3D 引擎…（' + (idx + 1) + '/' + CDNS.length + '）');
+    return loadScript(CDNS[idx], 8000)
+      .then(function () {
+        if (window.THREE && window.THREE.WebGLRenderer) return window.THREE;
+        throw new Error('THREE missing');
+      })
+      .catch(function () {
+        return loadThree(idx + 1);
+      });
+  }
+
+  /* ---------------- 尺寸（三重兜底） ---------------- */
+  function measure() {
+    var r = host.getBoundingClientRect();
+    var w = Math.round(r.width  || host.clientWidth  || host.offsetWidth  || 0);
+    var h = Math.round(r.height || host.clientHeight || host.offsetHeight || 0);
+    if (w < 40) w = Math.max(240, Math.round(window.innerWidth * 0.78));
+    if (h < 40) h = w;
+    return { w: w, h: h };
+  }
+
+  /* ---------------- 贴图：多源探测 ---------------- */
+  var BASES = [
+    'https://fastly.jsdelivr.net/gh/mrdoob/three.js@r147/examples/textures/planets/',
+    'https://jsd.onmicrosoft.cn/gh/mrdoob/three.js@r147/examples/textures/planets/',
+    'https://threejs.org/examples/textures/planets/',
+    'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r147/examples/textures/planets/',
+    './assets/tex/'
+  ];
+
+  function probe(url, ms) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        reject(new Error('timeout'));
+      }, ms);
+      img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(img);
+      };
+      img.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(new Error('error'));
+      };
+      img.src = url;
+    });
+  }
+
+  function findImage(file) {
+    var i = 0;
+    return new Promise(function (resolve, reject) {
+      (function next() {
+        if (i >= BASES.length) return reject(new Error(file));
+        probe(BASES[i++] + file, 10000).then(resolve, next);
+      })();
+    });
+  }
+
+  /* ---------------- 入口 ---------------- */
+  loadThree(0)
+    .then(function (THREE) {
+      try {
+        start(THREE);
+      } catch (e) {
+        say('初始化失败：' + ((e && e.message) || e));
+      }
+    })
+    .catch(function () {
+      say('3D 引擎加载失败，五个源都没通。请检查网络后刷新。');
+    });
+
   function start(THREE) {
+    var s = measure();
+
     var renderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -87,245 +162,232 @@
         alpha: true,
         powerPreference: 'high-performance'
       });
-    } catch (err) {
-      note('当前浏览器无法启动 WebGL');
+    } catch (e) {
+      say('这台设备无法启用 WebGL');
       return;
     }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setClearAlpha(0);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setSize(s.w, s.h, false);
+    if (THREE.sRGBEncoding !== undefined) {
+      renderer.outputEncoding = THREE.sRGBEncoding;
+    }
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.12;
 
-    var aniso = renderer.capabilities.getMaxAnisotropy();
+    var maxAniso = 1;
+    try { maxAniso = renderer.capabilities.getMaxAnisotropy(); } catch (e) {}
 
     var scene = new THREE.Scene();
-    var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-    camera.position.set(0, 0, 3.2);
 
-    var world = new THREE.Group();
-    world.rotation.z = -0.24;
-    scene.add(world);
+    /* 球半径 1，相机距离 3.25，fov 38 → 球约占画面 91% */
+    var Z0 = 3.25;
+    var camera = new THREE.PerspectiveCamera(38, s.w / s.h, 0.1, 100);
+    camera.position.set(0, 0, Z0);
 
-    var HOSTS = [
-      'https://fastly.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/planets/',
-      'https://jsd.onmicrosoft.cn/gh/mrdoob/three.js@r160/examples/textures/planets/',
-      'https://threejs.org/examples/textures/planets/',
-      'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/planets/',
-      './assets/tex/'
-    ];
+    /* --- 倾角 / 自转 两层容器 --- */
+    var tilt = new THREE.Group();
+    var spin = new THREE.Group();
+    tilt.rotation.z = -0.22;
+    tilt.add(spin);
+    scene.add(tilt);
 
-    function fetchImage(file, onOk) {
-      var i = 0;
-      function attempt() {
-        if (i >= HOSTS.length) return;
-        var img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = function () { onOk(img); };
-        img.onerror = function () { i += 1; attempt(); };
-        img.src = HOSTS[i] + file;
-      }
-      attempt();
-    }
-
-    function makeTexture(file, srgb) {
-      var tex = new THREE.Texture();
-      tex.colorSpace = srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace;
-      tex.anisotropy = aniso;
-      fetchImage(file, function (img) {
-        tex.image = img;
-        tex.needsUpdate = true;
-      });
-      return tex;
-    }
-
-    var R = 1;
-
+    /* --- 地球本体：先上底色，保证一定能看见 --- */
     var earthMat = new THREE.MeshPhongMaterial({
-      color: 0x1B3E63,
-      map: makeTexture('earth_atmos_2048.jpg'),
-      normalMap: makeTexture('earth_normal_2048.jpg', false),
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      specular: new THREE.Color(0x2A2A2A),
-      shininess: 12
+      color: 0x2f6fd0,
+      shininess: 14,
+      specular: new THREE.Color(0x1b2a44)
     });
-    world.add(new THREE.Mesh(new THREE.SphereGeometry(R, 72, 72), earthMat));
+    var earth = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 72), earthMat);
+    spin.add(earth);
 
+    /* --- 云层 --- */
     var cloudMat = new THREE.MeshPhongMaterial({
-      map: makeTexture('earth_clouds_1024.png'),
+      color: 0xffffff,
       transparent: true,
-      opacity: 0.66,
+      opacity: 0,
       depthWrite: false
     });
-    var clouds = new THREE.Mesh(new THREE.SphereGeometry(R * 1.006, 72, 72), cloudMat);
-    world.add(clouds);
+    var clouds = new THREE.Mesh(new THREE.SphereGeometry(1.012, 96, 72), cloudMat);
+    spin.add(clouds);
 
-    var halo = new THREE.Mesh(
-      new THREE.SphereGeometry(R * 1.09, 48, 48),
-      new THREE.MeshBasicMaterial({
-        color: 0x8FC0F0,
-        transparent: true,
-        opacity: 0.16,
-        side: THREE.BackSide,
-        depthWrite: false
-      })
-    );
-    world.add(halo);
+    /* --- 大气辉光：纯 shader，不依赖任何贴图 --- */
+    var atmoMat = new THREE.ShaderMaterial({
+      vertexShader: [
+        'varying vec3 vNormal;',
+        'varying vec3 vView;',
+        'void main() {',
+        '  vNormal = normalize(normalMatrix * normal);',
+        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        '  vView = normalize(-mv.xyz);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec3 vNormal;',
+        'varying vec3 vView;',
+        'void main() {',
+        '  float f = 1.0 - abs(dot(vView, vNormal));',
+        '  f = pow(f, 2.6);',
+        '  gl_FragColor = vec4(0.30, 0.60, 1.0, 1.0) * f * 1.35;',
+        '}'
+      ].join('\n'),
+      blending: THREE.AdditiveBlending,
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false
+    });
+    var atmo = new THREE.Mesh(new THREE.SphereGeometry(1.16, 64, 48), atmoMat);
+    tilt.add(atmo);
 
-    var sun = new THREE.DirectionalLight(0xFFFFFF, 2.0);
-    sun.position.set(-2.2, 1.3, 2.0);
+    /* --- 光照 --- */
+    scene.add(new THREE.AmbientLight(0xffffff, 0.42));
+    var sun = new THREE.DirectionalLight(0xffffff, 1.05);
+    sun.position.set(3.2, 1.4, 2.6);
     scene.add(sun);
-
-    var fill = new THREE.DirectionalLight(0xDFE9FF, 0.5);
-    fill.position.set(2.4, -0.8, 1.4);
+    var fill = new THREE.DirectionalLight(0x88aaff, 0.28);
+    fill.position.set(-3, -1.2, -2);
     scene.add(fill);
 
-    scene.add(new THREE.AmbientLight(0xFFFFFF, 0.5));
+    /* --- 贴图：异步换取，失败就保持底色 --- */
+    findImage('earth_atmos_2048.jpg').then(function (img) {
+      var t = new THREE.Texture(img);
+      if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
+      t.anisotropy = maxAniso;
+      t.needsUpdate = true;
+      earthMat.map = t;
+      earthMat.color.set(0xffffff);
+      earthMat.needsUpdate = true;
+    }).catch(function () {});
 
-    var rx = 0;
-    var ry = 0;
-    var vx = 0;
-    var vy = 0;
-    var dist = 3.2;
-    var auto = true;
-    var dragging = false;
-    var px = 0;
-    var py = 0;
-    var pinch = 0;
+    findImage('earth_clouds_1024.png').then(function (img) {
+      var t = new THREE.Texture(img);
+      if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
+      t.anisotropy = maxAniso;
+      t.needsUpdate = true;
+      cloudMat.map = t;
+      cloudMat.opacity = 0.82;
+      cloudMat.needsUpdate = true;
+    }).catch(function () {});
 
-    function clampDist(v) {
-      dist = Math.max(2.2, Math.min(5.4, v));
+    /* ---------------- 交互 ---------------- */
+    var rotY = -0.6, wantY = -0.6;
+    var rotX = 0.30, wantX = 0.30;
+    var zoom = Z0, wantZoom = Z0;
+    var dragging = false, lastX = 0, lastY = 0;
+    var pinchStart = 0, pinchZoom = Z0;
+
+    function clampZoom(v) { return Math.max(1.9, Math.min(6.5, v)); }
+
+    function onDown(x, y) { dragging = true; lastX = x; lastY = y; }
+
+    function onMove(x, y) {
+      if (!dragging) return;
+      wantY += (x - lastX) * 0.0062;
+      wantX += (y - lastY) * 0.0062;
+      wantX = Math.max(-1.15, Math.min(1.15, wantX));
+      lastX = x;
+      lastY = y;
     }
 
-    canvas.addEventListener('mousedown', function (e) {
-      dragging = true;
-      auto = false;
-      px = e.clientX;
-      py = e.clientY;
-      e.preventDefault();
-    });
+    function onUp() { dragging = false; }
 
+    /* 鼠标 */
+    host.addEventListener('mousedown', function (e) {
+      e.preventDefault();
+      onDown(e.clientX, e.clientY);
+    });
     window.addEventListener('mousemove', function (e) {
-      if (!dragging) return;
-      var dx = e.clientX - px;
-      var dy = e.clientY - py;
-      px = e.clientX;
-      py = e.clientY;
-      vy = dx * 0.006;
-      vx = dy * 0.004;
-      ry += vy;
-      rx = Math.max(-1.1, Math.min(1.1, rx + vx));
+      onMove(e.clientX, e.clientY);
     });
+    window.addEventListener('mouseup', onUp);
 
-    window.addEventListener('mouseup', function () {
-      if (!dragging) return;
-      dragging = false;
-      window.setTimeout(function () { auto = true; }, 2600);
-    });
-
-    canvas.addEventListener('wheel', function (e) {
-      e.preventDefault();
-      clampDist(dist + e.deltaY * 0.0016);
-    }, { passive: false });
-
-    canvas.addEventListener('touchstart', function (e) {
-      auto = false;
+    /* 触屏：单指拖拽 360° 转动，双指捏合缩放 */
+    host.addEventListener('touchstart', function (e) {
       if (e.touches.length === 1) {
-        dragging = true;
-        px = e.touches[0].clientX;
-        py = e.touches[0].clientY;
+        onDown(e.touches[0].clientX, e.touches[0].clientY);
       } else if (e.touches.length === 2) {
         dragging = false;
-        pinch = Math.sqrt(
+        pinchStart = Math.sqrt(
           Math.pow(e.touches[0].clientX - e.touches[1].clientX, 2) +
           Math.pow(e.touches[0].clientY - e.touches[1].clientY, 2)
         );
+        pinchZoom = zoom;
       }
-    }, { passive: true });
+    }, { passive: false });
 
-    canvas.addEventListener('touchmove', function (e) {
-      if (e.touches.length === 1 && dragging) {
-        var dx = e.touches[0].clientX - px;
-        var dy = e.touches[0].clientY - py;
-        px = e.touches[0].clientX;
-        py = e.touches[0].clientY;
-        vy = dx * 0.006;
-        vx = dy * 0.004;
-        ry += vy;
-        rx = Math.max(-1.1, Math.min(1.1, rx + vx));
-        e.preventDefault();
-      } else if (e.touches.length === 2) {
+    host.addEventListener('touchmove', function (e) {
+      e.preventDefault();
+      if (e.touches.length === 1) {
+        onMove(e.touches[0].clientX, e.touches[0].clientY);
+      } else if (e.touches.length === 2 && pinchStart > 0) {
         var d = Math.sqrt(
           Math.pow(e.touches[0].clientX - e.touches[1].clientX, 2) +
           Math.pow(e.touches[0].clientY - e.touches[1].clientY, 2)
         );
-        if (pinch > 0 && d > 0) clampDist(dist * (pinch / d));
-        pinch = d;
-        e.preventDefault();
+        wantZoom = clampZoom(pinchZoom * (pinchStart / d));
       }
     }, { passive: false });
 
-    canvas.addEventListener('touchend', function (e) {
+    host.addEventListener('touchend', function (e) {
       if (e.touches.length === 0) {
-        dragging = false;
-        pinch = 0;
-        window.setTimeout(function () { auto = true; }, 2600);
+        onUp();
+        pinchStart = 0;
       }
-    }, { passive: true });
+    }, { passive: false });
 
+    /* 桌面滚轮缩放 */
+    host.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      wantZoom = clampZoom(wantZoom + e.deltaY * 0.0018);
+    }, { passive: false });
+
+    /* ---------------- 尺寸变化（不用 ResizeObserver） ---------------- */
+    var rt = null;
     function resize() {
-      var w = Math.max(1, host.clientWidth);
-      var h = Math.max(1, host.clientHeight);
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      if (rt) clearTimeout(rt);
+      rt = setTimeout(function () {
+        var m = measure();
+        camera.aspect = m.w / m.h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(m.w, m.h, false);
+      }, 120);
     }
-
-    resize();
     window.addEventListener('resize', resize);
-    if ('ResizeObserver' in window) {
-      new ResizeObserver(resize).observe(host);
+    window.addEventListener('orientationchange', resize);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', resize);
     }
 
-    var ready = false;
-    var last = 0;
+    /* ---------------- 渲染循环 ---------------- */
+    var startAt = 0;
+    var quieted = false;
 
     function frame(now) {
-      window.requestAnimationFrame(frame);
+      requestAnimationFrame(frame);
 
-      var dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
-      last = now;
+      if (!startAt) startAt = now;
 
-      if (auto) {
-        ry += dt * 0.12;
-        vy = 0;
-        vx = 0;
-      } else if (!dragging) {
-        ry += vy;
-        vy *= 0.93;
-      }
+      if (!dragging) wantY += 0.0016;      /* 自动自转 */
 
-      world.rotation.y = ry;
-      world.rotation.x = rx;
-      clouds.rotation.y += dt * 0.012;
-      camera.position.z = dist;
+      rotX += (wantX - rotX) * 0.10;
+      rotY += (wantY - rotY) * 0.10;
+      tilt.rotation.x = rotX;
+      spin.rotation.y = rotY;
+      clouds.rotation.y += 0.00025;        /* 云层轻微差速 */
+
+      zoom += (wantZoom - zoom) * 0.10;
+      camera.position.z = zoom;
 
       renderer.render(scene, camera);
 
-      if (!ready) {
-        ready = true;
-        host.classList.add('is-ready');
-        note('地球已渲染');
-        window.setTimeout(function () {
-          var p = host.querySelector('.globe-note');
-          if (p) p.textContent = '';
-        }, 2600);
+      if (!quieted && now - startAt > 260) {
+        quieted = true;
+        quiet();
       }
     }
 
-    window.requestAnimationFrame(frame);
+    renderer.render(scene, camera);   /* 先出第一帧 */
+    requestAnimationFrame(frame);
   }
-
-  next();
 })();
